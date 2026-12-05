@@ -1,0 +1,133 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import Accounts from './Accounts';
+
+const h = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown>, rpc: vi.fn(), role: 'admin', createAccounts: vi.fn(), resetPassword: vi.fn(),
+}));
+vi.mock('../../lib/supabase', async () => {
+  const { chain } = await import('../../test/mockSupabase');
+  return { supabase: { from: (t: string) => chain(h.tables[t] ?? { data: [], error: null }), rpc: h.rpc } };
+});
+vi.mock('../../lib/api', () => ({ createAccounts: h.createAccounts, resetPassword: h.resetPassword }));
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ profile: { id: 'me', role: h.role, display_name: 'Boss' } }) }));
+const ok = (data: unknown) => ({ data, error: null });
+const renderAt = (state?: unknown) => render(<MemoryRouter initialEntries={[{ pathname: '/accounts', state }]}><Accounts /></MemoryRouter>);
+
+beforeEach(() => {
+  h.role = 'admin';
+  h.rpc.mockReset().mockResolvedValue({ data: null, error: null });
+  h.createAccounts.mockReset().mockResolvedValue([{ name: 'Amina Noor', username: 'amina.noor42', password: 'k7mq3xpd2a', ok: true }]);
+  h.resetPassword.mockReset().mockResolvedValue('newpass1234');
+  window.confirm = vi.fn(() => true);
+  h.tables = {
+    profiles: ok([
+      { id: 'u1', username: 'amina.noor42', display_name: 'Amina Noor', role: 'learner', is_active: true, student_profiles: { grade_level: 6 } },
+      { id: 'u2', username: 'karla', display_name: 'Karla Mwangi', role: 'tutor', is_active: false, student_profiles: null },
+    ]),
+    schools: ok([{ id: 's1', name: 'Green Hill' }]),
+  };
+});
+
+describe('Accounts (admin)', () => {
+  it('lists people with their grade and suspended state', async () => {
+    renderAt();
+    expect(await screen.findByLabelText('Grade for Amina Noor')).toHaveValue('6');
+    expect(screen.getByText(/karla · tutor · suspended/)).toBeInTheDocument();
+  });
+  it('creates learners for the chosen school and shows each password once', async () => {
+    renderAt();
+    await userEvent.selectOptions(await screen.findByLabelText('School'), 's1');
+    await userEvent.type(screen.getByLabelText(/One learner per line/), 'Amina Noor, 6');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    await waitFor(() => expect(h.createAccounts).toHaveBeenCalledWith('learner', 's1', [{ name: 'Amina Noor', grade: 6 }]));
+    expect(await screen.findByText('k7mq3xpd2a')).toBeInTheDocument();
+    expect(screen.getByText('1 account(s) created.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download as CSV' })).toBeInTheDocument();
+  });
+  it('asks for a school before creating a learner', async () => {
+    renderAt();
+    await userEvent.type(await screen.findByLabelText(/One learner per line/), 'Amina Noor, 6');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    expect(screen.getByText('Choose a school.')).toBeInTheDocument();
+    expect(h.createAccounts).not.toHaveBeenCalled();
+  });
+  it('rejects a learner line without a grade, before calling the service', async () => {
+    renderAt();
+    await userEvent.selectOptions(await screen.findByLabelText('School'), 's1');
+    await userEvent.type(screen.getByLabelText(/One learner per line/), 'Amina Noor');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    expect(screen.getByText(/needs a name and a grade/)).toBeInTheDocument();
+    expect(h.createAccounts).not.toHaveBeenCalled();
+  });
+  it('reports accounts that failed', async () => {
+    h.createAccounts.mockResolvedValue([{ name: 'Amina Noor', ok: false, error: 'Choose a grade from 1 to 13' }]);
+    renderAt({ role: 'tutor' });
+    await userEvent.type(await screen.findByLabelText('One name per line'), 'Amina Noor');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    expect(await screen.findByText('Amina Noor: Choose a grade from 1 to 13')).toBeInTheDocument();
+    expect(screen.getByText('0 account(s) created, 1 failed.')).toBeInTheDocument();
+  });
+  it('shows the service error, for example when the function is not deployed', async () => {
+    h.createAccounts.mockRejectedValue(new Error('The account service did not answer. Is the function deployed?'));
+    renderAt({ role: 'tutor' });
+    await userEvent.type(await screen.findByLabelText('One name per line'), 'Karla');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    expect(await screen.findByText(/function deployed/)).toBeInTheDocument();
+  });
+  it('opens with the role and school chosen when coming from the Schools page', async () => {
+    renderAt({ role: 'school', school: 's1' });
+    expect(await screen.findByLabelText('Account type')).toHaveValue('school');
+    await waitFor(() => expect(screen.getByLabelText('School')).toHaveValue('s1'));
+  });
+  it('changes a grade through the server function', async () => {
+    renderAt();
+    await userEvent.selectOptions(await screen.findByLabelText('Grade for Amina Noor'), '7');
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('set_student_grade', { p_student: 'u1', p_grade: 7 }));
+    expect(await screen.findByText('Grade saved.')).toBeInTheDocument();
+  });
+  it('resets a password only after confirming, and shows the new one once', async () => {
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password for Amina Noor' }));
+    expect(await screen.findByText('newpass1234')).toBeInTheDocument();
+    expect(h.resetPassword).toHaveBeenCalledWith('u1');
+  });
+  it('does not reset when the admin cancels', async () => {
+    window.confirm = vi.fn(() => false);
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password for Amina Noor' }));
+    expect(h.resetPassword).not.toHaveBeenCalled();
+  });
+  it('suspends and activates', async () => {
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Suspend Amina Noor' }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin_set_active', { p_user: 'u1', p_active: false }));
+    await userEvent.click(screen.getByRole('button', { name: 'Activate Karla Mwangi' }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin_set_active', { p_user: 'u2', p_active: true }));
+  });
+  it('filters by type', async () => {
+    renderAt();
+    await screen.findByText('Amina Noor', { selector: 'b' });
+    await userEvent.selectOptions(screen.getByLabelText('Filter'), 'tutor');
+    expect(screen.queryByText('Amina Noor', { selector: 'b' })).not.toBeInTheDocument();
+    expect(screen.getByText('Karla Mwangi', { selector: 'b' })).toBeInTheDocument();
+  });
+});
+
+describe('Accounts (school administrator)', () => {
+  beforeEach(() => { h.role = 'school'; });
+  it('can only create learners and tutors, and has no school picker or suspend button', async () => {
+    renderAt();
+    const type = await screen.findByLabelText('Account type');
+    expect([...(type as HTMLSelectElement).options].map((o) => o.value)).toEqual(['learner', 'tutor']);
+    expect(screen.queryByLabelText('School')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Suspend/ })).not.toBeInTheDocument();
+  });
+  it('creates learners without choosing a school (the server uses their own)', async () => {
+    renderAt();
+    await userEvent.type(await screen.findByLabelText(/One learner per line/), 'Amina Noor, 6');
+    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
+    await waitFor(() => expect(h.createAccounts).toHaveBeenCalledWith('learner', null, [{ name: 'Amina Noor', grade: 6 }]));
+  });
+});
