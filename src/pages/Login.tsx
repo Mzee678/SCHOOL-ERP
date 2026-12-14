@@ -35,6 +35,7 @@ export default function Login() {
         <img src={hero} alt="" className="h-full w-full object-cover object-bottom" />
       </section>
       <section className="relative flex items-center justify-center px-7 py-10 max-md:px-5 max-md:pb-9 max-md:pt-7">
+        <a href="#/" className="absolute left-5 top-5 text-xs text-accd">Back to home</a>
         <button type="button" onClick={toggle} aria-label="Switch light or dark mode"
           className="absolute right-4 top-4 grid h-[38px] w-[38px] place-items-center rounded-xl bg-panel text-accd shadow-soft">
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />

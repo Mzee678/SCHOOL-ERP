@@ -1,8 +1,9 @@
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import Shell from './components/Shell';
 import ComingSoon from './pages/ComingSoon';
 import ForcePassword from './pages/ForcePassword';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import JoinClass from './pages/learner/JoinClass';
 import AssignmentPage from './pages/learner/AssignmentPage';
@@ -25,7 +26,14 @@ import TutorCourses from './pages/tutor/Courses';
 function Gate() {
   const { status, profile } = useAuth();
   if (status === 'loading') return <div className="p-10 text-center text-mute">Loading...</div>;
-  if (!profile) return <Login />;
+  if (!profile) {
+    return (
+      <Routes>
+        <Route index element={<Landing />} />
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
   if (profile.must_change_password) return <ForcePassword />;
   const learner = profile.role === 'learner';
   const tutor = profile.role === 'tutor';
@@ -49,6 +57,7 @@ function Gate() {
         {learner && <Route path="class/:id" element={<ClassPage />} />}
         {learner && <Route path="class/:id/work" element={<Workspace />} />}
         {learner && <Route path="class/:id/tool/:tool" element={<ToolPage />} />}
+        <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<ComingSoon />} />
       </Route>
     </Routes>
