@@ -12,18 +12,16 @@ export interface LandingCourse {
   codesIn: string;
   /** What they hand in. */
   handIn: string;
-  /** A line of real code shown on the card. */
-  snippet: string;
 }
 
 export const COURSES: LandingCourse[] = [
-  { id: 'html', title: 'HTML', kind: 'web', kindLabel: 'Web', blurb: 'Build your first web pages: headings, images, links and forms.', codesIn: 'Browser editor', handIn: 'Your page', snippet: '<h1>Hello, Africa</h1>' },
-  { id: 'css', title: 'CSS', kind: 'web', kindLabel: 'Web', blurb: 'Make pages look good with colour, layout and simple animation.', codesIn: 'Browser editor', handIn: 'Your page', snippet: 'h1 { color: orange; }' },
-  { id: 'javascript', title: 'JavaScript', kind: 'web', kindLabel: 'Web', blurb: 'Make pages respond to clicks, input and data.', codesIn: 'Browser editor', handIn: 'Your page', snippet: 'console.log("Hello");' },
-  { id: 'java', title: 'Java', kind: 'programming', kindLabel: 'Programming', blurb: 'Learn how programs think: variables, loops, methods and classes.', codesIn: 'Embedded editor', handIn: 'A .java file or link', snippet: 'System.out.println("Hi");' },
-  { id: 'python', title: 'Python', kind: 'programming', kindLabel: 'Programming', blurb: 'A clear first language for problem solving and small tools.', codesIn: 'Embedded editor', handIn: 'A file or link', snippet: 'print("Hello")' },
-  { id: 'scratch', title: 'Scratch', kind: 'visual', kindLabel: 'Visual', blurb: 'Snap blocks together to make stories, games and animations.', codesIn: 'Scratch, in its own tab', handIn: 'A .sb3 file or share link', snippet: 'when flag clicked' },
-  { id: 'arduino', title: 'Arduino', kind: 'hardware', kindLabel: 'Hardware', blurb: 'Program circuits: blink lights, read sensors, move motors.', codesIn: 'Wokwi or Tinkercad, in their own tab', handIn: 'An .ino file or link', snippet: 'digitalWrite(LED, HIGH);' },
+  { id: 'html', title: 'HTML', kind: 'web', kindLabel: 'Web', blurb: 'Build your first web pages: headings, images, links and forms.', codesIn: 'Browser editor', handIn: 'Your page' },
+  { id: 'css', title: 'CSS', kind: 'web', kindLabel: 'Web', blurb: 'Make pages look good with colour, layout and simple animation.', codesIn: 'Browser editor', handIn: 'Your page' },
+  { id: 'javascript', title: 'JavaScript', kind: 'web', kindLabel: 'Web', blurb: 'Make pages respond to clicks, input and data.', codesIn: 'Browser editor', handIn: 'Your page' },
+  { id: 'java', title: 'Java', kind: 'programming', kindLabel: 'Programming', blurb: 'Learn how programs think: variables, loops, methods and classes.', codesIn: 'Embedded editor', handIn: 'A .java file or link' },
+  { id: 'python', title: 'Python', kind: 'programming', kindLabel: 'Programming', blurb: 'A clear first language for problem solving and small tools.', codesIn: 'Embedded editor', handIn: 'A file or link' },
+  { id: 'scratch', title: 'Scratch', kind: 'visual', kindLabel: 'Visual', blurb: 'Snap blocks together to make stories, games and animations.', codesIn: 'Scratch, in its own tab', handIn: 'A .sb3 file or share link' },
+  { id: 'arduino', title: 'Arduino', kind: 'hardware', kindLabel: 'Hardware', blurb: 'Program circuits: blink lights, read sensors, move motors.', codesIn: 'Wokwi or Tinkercad, in their own tab', handIn: 'An .ino file or link' },
 ];
 
 /** Case-insensitive match on title, kind, description and tools. An empty search shows everything. */

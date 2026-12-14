@@ -3,6 +3,13 @@ import { Link } from 'react-router-dom';
 import markDark from '../assets/logo-mark-dark.png';
 import { BrandName, Logo } from '../components/Brand';
 import { Icon } from '../components/Icon';
+import arduinoLogo from '../assets/courses/arduino.webp';
+import cssLogo from '../assets/courses/css.webp';
+import htmlLogo from '../assets/courses/html.webp';
+import javaLogo from '../assets/courses/java.webp';
+import javascriptLogo from '../assets/courses/javascript.webp';
+import pythonLogo from '../assets/courses/python.webp';
+import scratchLogo from '../assets/courses/scratch.webp';
 import { useTheme } from '../hooks/useTheme';
 import { filterCourses, type LandingCourse } from '../lib/landing';
 import './landing.css';
@@ -11,6 +18,10 @@ const TOOLS: { name: string; badge: string }[] = [
   { name: 'HTML', badge: '</>' }, { name: 'CSS', badge: '#' }, { name: 'JavaScript', badge: 'JS' }, { name: 'Java', badge: 'J' },
   { name: 'Python', badge: 'Py' }, { name: 'Scratch', badge: 'S' }, { name: 'Arduino', badge: '∞' },
 ];
+
+const LOGOS: Record<string, string> = {
+  html: htmlLogo, css: cssLogo, javascript: javascriptLogo, java: javaLogo, python: pythonLogo, scratch: scratchLogo, arduino: arduinoLogo,
+};
 
 function scrollToId(id: string) {
   const el = document.getElementById(id);
@@ -64,18 +75,7 @@ function HeroArt() {
 }
 
 function Shot({ course }: { course: LandingCourse }) {
-  if (course.id === 'scratch') {
-    return (
-      <div className={`ln-shot k-${course.kind}`}>
-        <div className="ln-blocks">
-          <span style={{ background: '#ffbf00', color: '#1d1a27' }}>when flag clicked</span>
-          <span style={{ background: '#4c97ff' }}>move 10 steps</span>
-          <span style={{ background: '#9966ff' }}>say Hello!</span>
-        </div>
-      </div>
-    );
-  }
-  return <div className={`ln-shot k-${course.kind}`}><code>{course.snippet}</code></div>;
+  return <div className={`ln-shot k-${course.kind}`}><img src={LOGOS[course.id]} alt="" loading="lazy" /></div>;
 }
 
 function Benefit({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
