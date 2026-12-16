@@ -53,6 +53,7 @@ function Runner({ classId, qid, base }: { classId: string; qid: string; base: Ba
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const sending = useRef(false);
+  const resultRef = useRef<HTMLElement>(null);
   const running = !timed || session.state === 'running';
   const best = bestScore(base.scores);
   const exhausted = timed && base.maxAttempts !== null && base.used >= base.maxAttempts && !base.open;
@@ -78,6 +79,9 @@ function Runner({ classId, qid, base }: { classId: string; qid: string; base: Ba
     session.finish();
   }, [questions, picked, qid, session]);
 
+  // after submitting, bring the score into view so the learner does not have to hunt for it
+  useEffect(() => { if (result) resultRef.current?.scrollIntoView?.({ block: 'start' }); }, [result]);
+
   const left = useCountdown(session.state === 'running' ? session.deadline : null, () => void submit());
   const locked = !!result || (timed && session.state === 'ended');
 
@@ -87,6 +91,14 @@ function Runner({ classId, qid, base }: { classId: string; qid: string; base: Ba
       <h1 className="m-0 text-xl font-semibold">{base.title}{timed && <span className="ml-2 rounded-xl px-2.5 py-1 align-middle text-xs font-medium text-brand-ink shadow-soft">CAT</span>}</h1>
       <p className="mb-4 mt-1 text-xs text-mute">{best != null ? `Best score ${best}% · ${base.scores.length} attempt(s)` : timed ? 'Timed test' : 'Pick one answer for each question.'}</p>
 
+      {result && (
+        <section ref={resultRef} role="status" className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">{timed ? 'Submitted. Your score' : 'Your score'}</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-block rounded-xl bg-panel px-3 py-1.5 text-lg shadow-soft">{result.score}%</span>
+            <span className="text-mute">{result.correct} of {result.total} correct</span>
+          </div>
+        </section>
+      )}
       {timed && !running && session.state !== 'ended' && (
         <section className="card max-w-[560px]"><h2 className="mb-2 mt-0 text-sm font-semibold">Before you start</h2>
           <ul className="mb-3 ml-4 list-disc text-[13px]">
@@ -106,24 +118,17 @@ function Runner({ classId, qid, base }: { classId: string; qid: string; base: Ba
 
       {running && !questions && !problem && <div className="text-mute">Loading questions...</div>}
       {questions?.map((q, i) => (
-        <fieldset key={q.id} className="card border-0">
-          <legend className="mb-1 font-semibold">{i + 1}. {q.prompt}</legend>
+        <div key={q.id} role="group" aria-labelledby={`q-${q.id}`} className="card">
+          <p id={`q-${q.id}`} className="m-0 mb-1.5 font-semibold">{i + 1}. {q.prompt}</p>
           {q.options.map((o, j) => (
             <label key={j} className="flex cursor-pointer items-center gap-2.5 px-1 py-2">
               <input type="radio" name={`q${i}`} value={j} checked={picked[i] === j} disabled={locked} onChange={() => setPicked((p) => ({ ...p, [i]: j }))} />{o}
             </label>
           ))}
-        </fieldset>
+        </div>
       ))}
       {questions && !locked && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submit()}>Submit answers</button>}
       <div role="alert" className="mt-2 min-h-5 text-[13px] text-err">{problem}</div>
-      {result && (
-        <section className="card mt-3.5"><h2 className="mb-3 mt-0 text-sm font-semibold">{timed ? 'Submitted. Your score' : 'Your score'}</h2>
-          <span className="rounded-xl bg-panel px-3 py-1.5 text-lg shadow-soft">{result.score}%</span>{' '}
-          <span className="text-mute">{result.correct} of {result.total} correct</span>
-          <div className="mt-2.5"><Link className="btn" to={`/class/${classId}`}>Back to class</Link></div>
-        </section>
-      )}
     </div>
   );
 }

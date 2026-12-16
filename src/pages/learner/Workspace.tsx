@@ -15,6 +15,9 @@ const FILE_NAME: Record<Tab, string> = { html: 'index.html', css: 'style.css', j
 const DOT: Record<Tab, string> = { html: 'bg-[#e06c4c]', css: 'bg-[#a78bfa]', js: 'bg-[#e5c07b]' };
 const PREVIEW_DELAY = 500;
 const SAVE_DELAY = 1200;
+/** A restore point is kept at most this often per project, so pressing Save again and again cannot fill the database. */
+const VERSION_GAP = 10 * 60 * 1000;
+const SAVED_FLASH = 2500;
 
 async function loadClass(classId: string | undefined): Promise<ClassSettings | null> {
   if (!classId) return null;
@@ -42,8 +45,14 @@ function Editor({ uid, classId, cls }: { uid: string; classId: string | undefine
   const [lines, setLines] = useState<Line[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
+  const [flash, setFlash] = useState<'idle' | 'saving' | 'saved'>('idle');
   const frame = useRef<HTMLIFrameElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const dirty = useRef(false);
+  const persisted = useRef('');      // what is in the database right now, so an unchanged project is never written again
+  const lastVersionAt = useRef(0);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const toTop = () => top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 
   // live preview, a moment after typing stops
   useEffect(() => {
@@ -70,23 +79,37 @@ function Editor({ uid, classId, cls }: { uid: string; classId: string | undefine
     if (error) setStatus({ ok: false, text: error.message }); else setProjects((data ?? []) as ProjectRow[]);
   }, [uid, classId]);
   useEffect(() => { void refreshProjects(); }, [refreshProjects]);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
   const save = useCallback(async (auto: boolean) => {
     const clean = filterFiles(files, tabs);
     const title = name.trim() || 'Untitled project';
-    const fail = (text: string) => setStatus({ ok: false, text });
+    const snap = JSON.stringify({ title, clean });
+    const fail = (text: string) => { setFlash('idle'); setStatus({ ok: false, text }); };
+    if (projectId && snap === persisted.current) {
+      if (!auto) setStatus({ ok: true, text: 'Already saved. There is nothing new to save.' });
+      return;
+    }
+    if (!auto) { clearTimeout(flashTimer.current); setFlash('saving'); }
+    const now = new Date();
     if (projectId) {
-      const { error } = await supabase.from('coding_projects').update({ name: title, files: clean, updated_at: new Date().toISOString() }).eq('id', projectId);
+      const { error } = await supabase.from('coding_projects').update({ name: title, files: clean, updated_at: now.toISOString() }).eq('id', projectId);
       if (error) return fail(error.message);
-      if (!auto) await supabase.from('project_versions').insert({ project_id: projectId, files: clean });
+      if (!auto && now.getTime() - lastVersionAt.current > VERSION_GAP) {
+        lastVersionAt.current = now.getTime();
+        await supabase.from('project_versions').insert({ project_id: projectId, files: clean });
+      }
     } else {
       const { data, error } = await supabase.from('coding_projects').insert({ owner_id: uid, name: title, files: clean, class_id: classId ?? null }).select('id').single();
       if (error) return fail(error.message);
       setProjectId((data as { id: string }).id);
     }
+    persisted.current = snap;
     dirty.current = false;
-    setStatus({ ok: true, text: `${auto ? 'Autosaved' : 'Saved'} ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` });
-    void refreshProjects();
+    const at = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    setStatus({ ok: true, text: auto ? `Autosaved ${at}` : `Saved at ${at}. You can find it in My projects below.` });
+    if (auto) setProjects((ps) => ps.map((p) => (p.id === projectId ? { ...p, name: title, updated_at: now.toISOString() } : p)).sort((x, y) => y.updated_at.localeCompare(x.updated_at)));
+    else { void refreshProjects(); setFlash('saved'); flashTimer.current = setTimeout(() => setFlash('idle'), SAVED_FLASH); }
   }, [files, tabs, name, projectId, uid, classId, refreshProjects]);
 
   // autosave only after the first manual save, and only when the learner changed something
@@ -99,24 +122,39 @@ function Editor({ uid, classId, cls }: { uid: string; classId: string | undefine
   const edit = (value: string) => { dirty.current = true; setFiles((f) => ({ ...f, [tab]: value })); };
   const run = () => { setLines([]); setDoc(previewFor(files, tabs, cls?.workspace_html)); };
   const reset = () => { dirty.current = true; setFiles(starterFor(tabs)); };
-  const fresh = () => { dirty.current = false; setProjectId(null); setName(''); setFiles(blankFor(tabs)); setTab(tabs[0]); };
+  /** Work that is not in the database yet must never be thrown away by accident. */
+  const keepWork = async (): Promise<boolean> => {
+    if (!dirty.current) return true;
+    if (projectId) { await save(true); return true; }
+    return window.confirm('Your current work is not saved yet. Continue and lose it?');
+  };
+  const fresh = async () => {
+    if (!(await keepWork())) return;
+    dirty.current = false; persisted.current = ''; setProjectId(null); setName(''); setFiles(blankFor(tabs)); setTab(tabs[0]);
+    setStatus({ ok: true, text: 'New project ready. Give it a name, then select Save.' }); toTop();
+  };
 
   const open = async (id: string) => {
+    if (id === projectId) { setStatus({ ok: true, text: 'This project is already open in the editor.' }); toTop(); return; }
+    if (!(await keepWork())) return;
     const { data, error } = await supabase.from('coding_projects').select('id,name,files').eq('id', id).single();
     if (error) return setStatus({ ok: false, text: error.message });
-    const row = data as { id: string; name: string; files: Record<string, unknown> };
-    dirty.current = false; setProjectId(row.id); setName(row.name); setFiles(filterFiles(row.files, tabs)); setTab(tabs[0]);
+    const row = data as { id: string; name: string | null; files: Record<string, unknown> | null };
+    const clean = filterFiles(row.files, tabs);
+    dirty.current = false; persisted.current = JSON.stringify({ title: (row.name ?? '').trim() || 'Untitled project', clean });
+    lastVersionAt.current = 0; setProjectId(row.id); setName(row.name ?? ''); setFiles(clean); setTab(tabs[0]);
+    setStatus({ ok: true, text: `Opened ${row.name ?? 'your project'}. Keep coding, it saves by itself.` }); toTop();
   };
   const remove = async (id: string) => {
     if (!window.confirm('Delete this project?')) return;
     const { error } = await supabase.from('coding_projects').delete().eq('id', id);
     if (error) return setStatus({ ok: false, text: error.message });
-    if (id === projectId) setProjectId(null);
+    if (id === projectId) { setProjectId(null); persisted.current = ''; }
     void refreshProjects();
   };
 
   return (
-    <div>
+    <div ref={top}>
       {cls && <div className="mb-2"><Link className="btn" to={`/class/${classId}`}>&larr; Back to {cls.name}</Link></div>}
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -127,11 +165,12 @@ function Editor({ uid, classId, cls }: { uid: string; classId: string | undefine
           <input aria-label="Project name" className="field !w-48 !py-2" value={name} placeholder="Project name" maxLength={80}
             onChange={(e) => { dirty.current = true; setName(e.target.value); }} />
           <button type="button" className="btn btn-primary !px-5" onClick={run}>&#9654; Run</button>
-          <button type="button" className="btn" onClick={() => void save(false)}>Save</button>
+          <button type="button" className="btn" disabled={flash === 'saving'} onClick={() => void save(false)}>{flash === 'saving' ? 'Saving...' : flash === 'saved' ? 'Saved ✓' : 'Save'}</button>
           <button type="button" className="btn" onClick={reset}>Reset</button>
-          <button type="button" className="btn" onClick={fresh}>New project</button>
+          <button type="button" className="btn" onClick={() => void fresh()}>New project</button>
         </div>
       </div>
+      <div role="status" className={`mb-2 min-h-5 text-[13px] ${status?.ok ? 'text-ok' : 'text-err'}`}>{status?.text}</div>
       <div className="mb-3.5 overflow-hidden rounded-3xl bg-[#1b1d23] shadow-raised">
         <div className="grid grid-cols-2 max-md:grid-cols-1">
           <div className="min-w-0 border-r border-white/10 max-md:border-b max-md:border-r-0">
@@ -159,14 +198,13 @@ function Editor({ uid, classId, cls }: { uid: string; classId: string | undefine
           </div>
         </div>
       </div>
-      <div role="status" className={`mb-2 min-h-5 text-[13px] ${status?.ok ? 'text-ok' : 'text-err'}`}>{status?.text}</div>
       <section className="card">
         <h2 className="mb-3 mt-0 text-sm font-semibold">My projects</h2>
-        {projects.length === 0 && <div className="text-mute">No saved projects yet. Write some code and select Save.</div>}
+        {projects.length === 0 ? <div className="text-mute">No saved projects yet. Write some code and select Save.</div> : <p className="m-0 mb-1 text-xs text-mute">Select Open to continue a project in the editor above.</p>}
         {projects.map((p) => (
           <div key={p.id} className="row-item">
-            <div className="min-w-0 flex-1"><b>{p.name}</b><small className="block text-xs text-mute">Saved {new Date(p.updated_at).toLocaleString('en-GB')}</small></div>
-            <button type="button" className="btn" onClick={() => void open(p.id)}>Open</button>
+            <div className="min-w-0 flex-1"><b>{p.name}</b>{p.id === projectId && <span className="ml-2 rounded-xl px-2 py-0.5 text-[11px] text-brand-ink shadow-soft">Open now</span>}<small className="block text-xs text-mute">Saved {new Date(p.updated_at).toLocaleString('en-GB')}</small></div>
+            <button type="button" className="btn" aria-label={`Open ${p.name}`} onClick={() => void open(p.id)}>Open</button>
             <button type="button" className="btn" onClick={() => void remove(p.id)}>Delete</button>
           </div>
         ))}

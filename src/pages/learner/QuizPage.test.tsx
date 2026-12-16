@@ -165,3 +165,37 @@ describe('QuizPage (timed CAT)', () => {
     expect(screen.getByRole('button', { name: 'Start CAT' })).toBeInTheDocument();
   });
 });
+
+describe('QuizPage layout', () => {
+  const submitAll = async () => {
+    h.rpc.mockResolvedValue({ data: { score: 50, correct: 1, total: 2 }, error: null });
+    await userEvent.click(await screen.findByLabelText('2'));
+    await userEvent.click(screen.getByLabelText('4'));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit answers' }));
+  };
+
+  it('keeps each question in the same box as its answers', async () => {
+    const { container } = renderPage();
+    const box = await screen.findByRole('group', { name: /1\. What is 1\+1\?/ });
+    expect(box.querySelectorAll('input[type="radio"]')).toHaveLength(3);
+    expect(box).toHaveTextContent('What is 1+1?');
+    expect(container.querySelector('fieldset, legend')).toBeNull();
+  });
+
+  it('has a single Back to class button, even after submitting', async () => {
+    renderPage();
+    await submitAll();
+    await screen.findByText(/1 of 2 correct/);
+    expect(screen.getAllByRole('link', { name: /Back to class/ })).toHaveLength(1);
+  });
+
+  it('shows the score above the questions so it never sits under a button', async () => {
+    renderPage();
+    await submitAll();
+    const score = await screen.findByRole('status');
+    expect(score).toHaveTextContent('50%');
+    expect(score).toHaveTextContent('1 of 2 correct');
+    expect(score.compareDocumentPosition(screen.getByRole('group', { name: /What is 1\+1/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
