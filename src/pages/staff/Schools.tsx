@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -47,8 +47,8 @@ export default function Schools() {
         const admins = data.mem.filter((m) => m.school_id === s.id && m.member_role === 'school_admin').length;
         return (
           <section key={s.id} className="card flex flex-wrap items-center justify-between gap-3">
-            <div><b>{s.name}</b><div className="text-xs text-mute">{tutors} tutor(s) · {data.sp.filter((x) => x.school_id === s.id).length} learner(s) · {data.cl.filter((x) => x.school_id === s.id).length} class(es){admins === 0 ? ' · no administrator yet' : ''}</div></div>
-            <button type="button" className="btn" aria-label={`Create administrator for ${s.name}`} onClick={() => nav('/accounts', { state: { role: 'school', school: s.id } })}>Create school administrator</button>
+            <div><Link to={`/schools/${s.id}`} className="font-semibold hover:text-accd">{s.name}</Link><div className="text-xs text-mute">{tutors} tutor(s) · {data.sp.filter((x) => x.school_id === s.id).length} learner(s) · {data.cl.filter((x) => x.school_id === s.id).length} class(es){admins === 0 ? ' · no administrator yet' : ''}</div></div>
+            <div className="flex flex-wrap gap-2"><Link to={`/schools/${s.id}`} className="btn" aria-label={`Open ${s.name}`}>Open</Link><button type="button" className="btn" aria-label={`Create administrator for ${s.name}`} onClick={() => nav('/accounts', { state: { role: 'school', school: s.id } })}>Create school administrator</button></div>
           </section>
         );
       })}

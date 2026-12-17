@@ -58,7 +58,7 @@ export default function StaffOverview() {
               {admin && (
                 <section className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">Schools</h2>
                   {data.schools.length === 0 && <div className="text-mute">No schools yet. Add your first one under Schools.</div>}
-                  {data.schools.map((s) => <div key={s.id} className="row-item"><span className="chip">{s.name.slice(0, 2)}</span><div className="min-w-0 flex-1"><b>{s.name}</b><small className="block text-xs text-mute">{data.learnersBySchool.filter((x) => x.school_id === s.id).length} learner(s)</small></div></div>)}
+                  {data.schools.map((s) => <div key={s.id} className="row-item"><span className="chip">{s.name.slice(0, 2)}</span><div className="min-w-0 flex-1"><Link to={`/schools/${s.id}`} className="font-semibold hover:text-accd">{s.name}</Link><small className="block text-xs text-mute">{data.learnersBySchool.filter((x) => x.school_id === s.id).length} learner(s)</small></div></div>)}
                 </section>
               )}
               <section className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">Newest accounts</h2>

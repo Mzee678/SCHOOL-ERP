@@ -33,7 +33,7 @@ export default function Shell() {
           {wide && <BrandName className="text-[15px]" />}
         </div>
         {navFor(profile.role).map((item) => (
-          <NavLink key={item.to} to={item.to} end title={item.label}
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} title={item.label}
             className={({ isActive }) => `${base} ${pad} ${isActive ? 'bg-panel text-accd shadow-inset' : ''}`}>
             <Icon name={item.icon} />{label(item.label)}
           </NavLink>

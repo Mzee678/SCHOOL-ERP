@@ -10,7 +10,7 @@ vi.mock('../../lib/supabase', async () => {
 });
 const ok = (data: unknown) => ({ data, error: null });
 const Where = () => { const l = useLocation(); return <div data-testid="where">{l.pathname} {JSON.stringify(l.state)}</div>; };
-const renderPage = () => render(<MemoryRouter><Routes><Route path="/" element={<Schools />} /><Route path="/accounts" element={<Where />} /></Routes></MemoryRouter>);
+const renderPage = () => render(<MemoryRouter><Routes><Route path="/" element={<Schools />} /><Route path="/accounts" element={<Where />} /><Route path="/schools/:id" element={<Where />} /></Routes></MemoryRouter>);
 
 beforeEach(() => {
   h.log = [];
@@ -43,5 +43,14 @@ describe('Schools', () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Create administrator for Lakeside' }));
     expect((await screen.findByTestId('where')).textContent).toBe('/accounts {"role":"school","school":"s2"}');
+  });
+  it('opens a school from its name or the Open button', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('link', { name: 'Lakeside' }));
+    expect((await screen.findByTestId('where')).textContent).toBe('/schools/s2 null');
+  });
+  it('has an Open button for every school', async () => {
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Open Green Hill' })).toHaveAttribute('href', '/schools/s1');
   });
 });

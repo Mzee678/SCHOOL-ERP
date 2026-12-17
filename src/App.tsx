@@ -19,6 +19,9 @@ import StaffClasses from './pages/staff/Classes';
 import StaffOverview from './pages/staff/Overview';
 import Reports from './pages/staff/Reports';
 import Schools from './pages/staff/Schools';
+import SchoolPage from './pages/staff/SchoolPage';
+import Timetable from './pages/staff/Timetable';
+import MyTimetable from './pages/tutor/MyTimetable';
 import TutorClasses from './pages/tutor/Classes';
 import ClassManager from './pages/tutor/ClassManager';
 import TutorCourses from './pages/tutor/Courses';
@@ -45,10 +48,13 @@ function Gate() {
         <Route index element={learner ? <LearnerHome /> : tutor ? <TutorClasses /> : staff ? <StaffOverview /> : family ? <FamilyHome /> : <ComingSoon />} />
         {tutor && <Route path="class/:id" element={<ClassManager />} />}
         {tutor && <Route path="courses" element={<TutorCourses />} />}
+        {tutor && <Route path="timetable" element={<MyTimetable />} />}
         {staff && <Route path="accounts" element={<Accounts />} />}
         {staff && <Route path="classes" element={<StaffClasses />} />}
         {staff && <Route path="reports" element={<Reports />} />}
         {profile.role === 'admin' && <Route path="schools" element={<Schools />} />}
+        {profile.role === 'admin' && <Route path="schools/:id" element={<SchoolPage />} />}
+        {profile.role === 'admin' && <Route path="timetable" element={<Timetable />} />}
         {learner && <Route path="join" element={<JoinClass />} />}
         {learner && <Route path="work" element={<Workspace />} />}
         {learner && <Route path="courses" element={<CoursesPage />} />}
