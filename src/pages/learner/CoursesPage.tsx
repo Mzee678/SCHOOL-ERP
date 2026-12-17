@@ -2,34 +2,46 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import Linkified from '../../components/Linkified';
 import { useAsync } from '../../hooks/useAsync';
+import { useReload } from '../../hooks/useReload';
+import { visibleCourses } from '../../lib/lessonCode';
 import { courseProgress } from '../../lib/progress';
 import { supabase } from '../../lib/supabase';
+import UnlockLesson from './UnlockLesson';
 
 interface Lesson { id: string; position: number; title: string; body: string | null }
 interface Course { id: string; title: string; language: string; lessons: Lesson[] }
 
 async function load(uid: string): Promise<{ courses: Course[]; done: string[] }> {
-  const [cc, pr] = await Promise.all([
-    supabase.from('class_courses').select('courses(id,title,language,lessons(id,position,title,body))'),
+  const [cc, pr, ts, ck] = await Promise.all([
+    supabase.from('class_courses').select('class_id,courses(id,title,language,lessons(id,position,title,body))'),
     supabase.from('progress_records').select('lesson_id').eq('student_id', uid),
+    supabase.from('timetable_slots').select('class_id,course_id'),
+    supabase.from('session_checkins').select('course_id').eq('student_id', uid),
   ]);
   const failed = [cc, pr].find((r) => r.error);
   if (failed?.error) throw new Error(failed.error.message);
-  const rows = ((cc.data ?? []) as unknown as { courses: Course | null }[]).map((r) => r.courses).filter((c): c is Course => !!c);
-  const courses = [...new Map(rows.map((c) => [c.id, c])).values()].map((c) => ({ ...c, lessons: [...c.lessons].sort((a, b) => a.position - b.position) }));
+  // The timetable tables only exist once 010 and 011 have been run. Until then every course shows, exactly as before.
+  const managed = ts.error ? [] : ((ts.data ?? []) as { class_id: string; course_id: string | null }[]);
+  const unlocked = ck.error ? [] : ((ck.data ?? []) as { course_id: string | null }[]).map((r) => r.course_id).filter((id): id is string => !!id);
+  const rows = ((cc.data ?? []) as unknown as { class_id?: string | null; courses: Course | null }[])
+    .filter((r): r is { class_id?: string | null; courses: Course } => !!r.courses)
+    .map((r) => ({ class_id: r.class_id ?? null, course: r.courses }));
+  const courses = visibleCourses(rows, managed, unlocked).map((c) => ({ ...c, lessons: [...c.lessons].sort((a, b) => a.position - b.position) }));
   return { courses, done: ((pr.data ?? []) as { lesson_id: string }[]).map((r) => r.lesson_id) };
 }
 
 export default function CoursesPage() {
   const { profile } = useAuth();
   const uid = profile?.id ?? '';
-  const { data, error } = useAsync(() => load(uid), [uid]);
-  if (!data) return error ? <div role="alert" className="text-[13px] text-err">{error}</div> : <div className="text-mute">Loading...</div>;
+  const [v, reload] = useReload();
+  const { data, error } = useAsync(() => load(uid), [uid, v]);
   return (
     <div>
       <h1 className="m-0 text-xl font-semibold">My courses</h1>
       <p className="mb-4 mt-1 text-xs text-mute">Tick a lesson when you finish it. Your progress is saved.</p>
-      {data.courses.length === 0 ? <div className="card text-mute">No courses yet. Join a class and your tutor will add courses.</div>
+      <UnlockLesson onUnlocked={reload} />
+      {!data ? (error ? <div role="alert" className="text-[13px] text-err">{error}</div> : <div className="text-mute">Loading...</div>)
+        : data.courses.length === 0 ? <div className="card text-mute">No courses yet. Join a class and your tutor will add courses.</div>
         : <CourseList uid={uid} courses={data.courses} initialDone={data.done} />}
     </div>
   );
