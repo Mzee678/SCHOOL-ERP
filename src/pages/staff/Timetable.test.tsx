@@ -11,16 +11,15 @@ const ok = (data: unknown = null) => ({ data, error: null });
 const writes = (m: string) => h.log.filter(([t, x]) => t === 'timetable_slots' && x === m).map(([, , a]) => a[0] as Record<string, unknown>);
 
 const slot = (id: string, over: Record<string, unknown> = {}) => ({
-  id, class_id: 'c1', tutor_id: 't1', course_id: null, weekday: 1, start_min: 540, end_min: 600, room: null, note: null,
-  classes: { name: 'HTML 1', grade_level: 1, schools: { name: 'Mary Hill School' } }, profiles: { display_name: 'Jane Doe' }, courses: null, ...over,
+  id, class_id: 'c1', tutor_id: 't1', weekday: 1, start_min: 540, end_min: 600, room: null, note: null,
+  classes: { name: 'HTML 1', grade_level: 1, schools: { name: 'Mary Hill School' } }, profiles: { display_name: 'Jane Doe' }, ...over,
 });
 beforeEach(() => {
   h.log = []; h.write = ok(); vi.restoreAllMocks();
   h.tables = {
-    timetable_slots: ok([slot('s1', { courses: { title: 'Web basics' }, room: 'Lab 2' }), slot('s2', { id: 's2', class_id: 'c2', tutor_id: 't2', weekday: 3, start_min: 840, end_min: 900, classes: { name: 'Java 9', grade_level: 9, schools: { name: 'Juja Prep' } }, profiles: { display_name: 'Peter Kamau' } })]),
+    timetable_slots: ok([slot('s1', { room: 'Lab 2' }), slot('s2', { id: 's2', class_id: 'c2', tutor_id: 't2', weekday: 3, start_min: 840, end_min: 900, classes: { name: 'Java 9', grade_level: 9, schools: { name: 'Juja Prep' } }, profiles: { display_name: 'Peter Kamau' } })]),
     classes: ok([{ id: 'c1', name: 'HTML 1', grade_level: 1, tutor_id: 't1', schools: { name: 'Mary Hill School' } }, { id: 'c2', name: 'Java 9', grade_level: 9, tutor_id: null, schools: { name: 'Juja Prep' } }, { id: 'c3', name: 'Scratch 7', grade_level: 7, tutor_id: 't2', schools: null }]),
     profiles: ok([{ id: 't1', display_name: 'Jane Doe', username: 'jane' }, { id: 't2', display_name: 'Peter Kamau', username: 'peter' }]),
-    courses: ok([{ id: 'k1', title: 'Web basics' }]),
   };
 });
 
@@ -33,13 +32,13 @@ const fill = async (o: { cls?: string; tutor?: string; day?: string; start?: str
 };
 
 describe('Timetable (admin)', () => {
-  it('shows the lessons by day with class, school, tutor, course and room', async () => {
+  it('shows the courses by day with class, school, tutor and room', async () => {
     render(<Timetable />);
     const mon = await screen.findByRole('region', { name: 'Monday' });
     expect(within(mon).getByText('09:00 to 10:00')).toBeInTheDocument();
     expect(within(mon).getByText('HTML 1')).toBeInTheDocument();
     expect(within(mon).getByText('Mary Hill School')).toBeInTheDocument();
-    expect(within(mon).getByText(/Tutor Jane Doe · Web basics · Lab 2/)).toBeInTheDocument();
+    expect(within(mon).getByText(/Tutor Jane Doe · Lab 2/)).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Wednesday' })).getByText('Java 9')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Tuesday' })).not.toBeInTheDocument();
   });
@@ -51,23 +50,23 @@ describe('Timetable (admin)', () => {
     expect(screen.queryByRole('region', { name: 'Monday' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Wednesday' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Show one class'), 'c1');
-    expect(screen.getByText('No lessons match that filter.')).toBeInTheDocument();
+    expect(screen.getByText('No courses match that filter.')).toBeInTheDocument();
   });
 
-  it('invites the first lesson when the timetable is empty', async () => {
+  it('invites the first course when the timetable is empty', async () => {
     h.tables.timetable_slots = ok([]);
     render(<Timetable />);
-    expect(await screen.findByText(/No lessons on the timetable yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No courses on the timetable yet/)).toBeInTheDocument();
   });
 
-  it('adds a lesson, filling in the class tutor on its own', async () => {
+  it('adds a course, filling in the class tutor on its own', async () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
     await fill({ cls: 'c3', day: '5', start: '10:00', end: '11:30' });
     expect(screen.getByLabelText('Tutor')).toHaveValue('t2');
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(await screen.findByText('Lesson added to the timetable.')).toBeInTheDocument();
-    expect(writes('insert')[0]).toEqual({ class_id: 'c3', tutor_id: 't2', course_id: null, weekday: 5, start_min: 600, end_min: 690, room: null, note: null });
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(await screen.findByText('Course added to the timetable.')).toBeInTheDocument();
+    expect(writes('insert')[0]).toEqual({ class_id: 'c3', tutor_id: 't2', weekday: 5, start_min: 600, end_min: 690, room: null, note: null });
   });
 
   it('keeps a tutor that was chosen on purpose when the class changes', async () => {
@@ -81,17 +80,17 @@ describe('Timetable (admin)', () => {
   it('asks for the missing parts before saving anything', async () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
     expect(screen.getByText('Choose a class.')).toBeInTheDocument();
     await fill({ cls: 'c2' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
     expect(screen.getByText('Choose the tutor who will teach it.')).toBeInTheDocument();
     await fill({ tutor: 't2' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
     expect(screen.getByText('Choose a start time and an end time.')).toBeInTheDocument();
     await fill({ start: '10:00', end: '09:00' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(screen.getByText('The lesson must end after it starts.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(screen.getByText('The course must end after it starts.')).toBeInTheDocument();
     expect(writes('insert')).toHaveLength(0);
   });
 
@@ -99,8 +98,8 @@ describe('Timetable (admin)', () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
     await fill({ cls: 'c3', tutor: 't1', day: '1', start: '09:30', end: '10:30' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(await screen.findByText('That tutor already has a lesson at that time.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(await screen.findByText('That tutor already has a course at that time.')).toBeInTheDocument();
     expect(writes('insert')).toHaveLength(0);
   });
 
@@ -108,17 +107,17 @@ describe('Timetable (admin)', () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
     await fill({ cls: 'c1', tutor: 't2', day: '1', start: '09:30', end: '10:30' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(await screen.findByText('That class already has a lesson at that time.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(await screen.findByText('That class already has a course at that time.')).toBeInTheDocument();
     expect(writes('insert')).toHaveLength(0);
   });
 
-  it('allows back to back lessons', async () => {
+  it('allows back to back courses', async () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
     await fill({ cls: 'c1', tutor: 't1', day: '1', start: '10:00', end: '11:00' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(await screen.findByText('Lesson added to the timetable.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(await screen.findByText('Course added to the timetable.')).toBeInTheDocument();
   });
 
   it('explains a clash the database catches', async () => {
@@ -126,11 +125,11 @@ describe('Timetable (admin)', () => {
     render(<Timetable />);
     await screen.findByLabelText('Class');
     await fill({ cls: 'c3', tutor: 't2', day: '2', start: '10:00', end: '11:00' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add lesson' }));
-    expect(await screen.findByText('That tutor already has a lesson at that time.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
+    expect(await screen.findByText('That tutor already has a course at that time.')).toBeInTheDocument();
   });
 
-  it('changes a lesson, and does not count the lesson as clashing with itself', async () => {
+  it('changes a course, and does not count the course as clashing with itself', async () => {
     render(<Timetable />);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HTML 1 on Monday at 09:00' }));
     expect(screen.getByLabelText('Starts')).toHaveValue('09:00');
@@ -139,8 +138,9 @@ describe('Timetable (admin)', () => {
     await userEvent.clear(start);
     await userEvent.type(start, '09:15');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText('Lesson updated.')).toBeInTheDocument();
-    expect(writes('update')[0]).toMatchObject({ class_id: 'c1', tutor_id: 't1', course_id: null, start_min: 555, end_min: 600, room: 'Lab 2' });
+    expect(await screen.findByText('Course updated.')).toBeInTheDocument();
+    expect(writes('update')[0]).toMatchObject({ class_id: 'c1', tutor_id: 't1', start_min: 555, end_min: 600, room: 'Lab 2' });
+    expect(writes('update')[0]).not.toHaveProperty('course_id');
     expect(writes('insert')).toHaveLength(0);
   });
 
@@ -148,17 +148,17 @@ describe('Timetable (admin)', () => {
     render(<Timetable />);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit HTML 1 on Monday at 09:00' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Add lesson' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add course' })).toBeInTheDocument();
     expect(screen.getByLabelText('Class')).toHaveValue('');
   });
 
-  it('removes a lesson only after confirming', async () => {
+  it('removes a course only after confirming', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<Timetable />);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove HTML 1 on Monday at 09:00' }));
     expect(h.log.some(([, m]) => m === 'delete')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Remove HTML 1 on Monday at 09:00' }));
-    expect(await screen.findByText('Lesson removed.')).toBeInTheDocument();
+    expect(await screen.findByText('Course removed.')).toBeInTheDocument();
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
@@ -167,4 +167,11 @@ describe('Timetable (admin)', () => {
     render(<Timetable />);
     expect(await screen.findByRole('alert')).toHaveTextContent('010_timetable.sql');
   });
+
+  it('has no course picker, because every course gets its lessons made for the tutor automatically', async () => {
+    render(<Timetable />);
+    await screen.findByLabelText('Class');
+    expect(screen.queryByLabelText(/Course/)).not.toBeInTheDocument();
+  });
 });
+

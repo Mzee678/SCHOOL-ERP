@@ -15,7 +15,6 @@ export function navFor(role: Role): NavItem[] {
   if (role === 'tutor') {
     return [
       { to: '/', label: 'My classes', icon: 'home' },
-      { to: '/timetable', label: 'Timetable', icon: 'calendar' },
       { to: '/courses', label: 'Courses', icon: 'book' },
     ];
   }

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import Linkified from '../../components/Linkified';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
+import { useUnlockedCourses } from '../../hooks/useUnlockedCourses';
 import { visibleCourses } from '../../lib/lessonCode';
 import { courseProgress } from '../../lib/progress';
 import { supabase } from '../../lib/supabase';
@@ -11,44 +12,57 @@ import UnlockLesson from './UnlockLesson';
 interface Lesson { id: string; position: number; title: string; body: string | null }
 interface Course { id: string; title: string; language: string; lessons: Lesson[] }
 
-async function load(uid: string): Promise<{ courses: Course[]; done: string[] }> {
-  const [cc, pr, ts, ck] = await Promise.all([
+interface Loaded { rows: { class_id: string | null; course: Course }[]; managed: { class_id: string; course_id: string | null }[]; done: string[] }
+
+async function load(uid: string): Promise<Loaded> {
+  const [cc, pr, ts] = await Promise.all([
     supabase.from('class_courses').select('class_id,courses(id,title,language,lessons(id,position,title,body))'),
     supabase.from('progress_records').select('lesson_id').eq('student_id', uid),
     supabase.from('timetable_slots').select('class_id,course_id'),
-    supabase.from('session_checkins').select('course_id').eq('student_id', uid),
   ]);
   const failed = [cc, pr].find((r) => r.error);
   if (failed?.error) throw new Error(failed.error.message);
-  // The timetable tables only exist once 010 and 011 have been run. Until then every course shows, exactly as before.
+  // The timetable only exists once 010 and 011 have been run. Until then every course shows, exactly as before.
   const managed = ts.error ? [] : ((ts.data ?? []) as { class_id: string; course_id: string | null }[]);
-  const unlocked = ck.error ? [] : ((ck.data ?? []) as { course_id: string | null }[]).map((r) => r.course_id).filter((id): id is string => !!id);
   const rows = ((cc.data ?? []) as unknown as { class_id?: string | null; courses: Course | null }[])
     .filter((r): r is { class_id?: string | null; courses: Course } => !!r.courses)
     .map((r) => ({ class_id: r.class_id ?? null, course: r.courses }));
-  const courses = visibleCourses(rows, managed, unlocked).map((c) => ({ ...c, lessons: [...c.lessons].sort((a, b) => a.position - b.position) }));
-  return { courses, done: ((pr.data ?? []) as { lesson_id: string }[]).map((r) => r.lesson_id) };
+  return { rows, managed, done: ((pr.data ?? []) as { lesson_id: string }[]).map((r) => r.lesson_id) };
 }
 
 export default function CoursesPage() {
   const { profile } = useAuth();
   const uid = profile?.id ?? '';
   const [v, reload] = useReload();
+  const { ids, refresh } = useUnlockedCourses();
   const { data, error } = useAsync(() => load(uid), [uid, v]);
+  // The ticks start from what was loaded, and the learner's own changes sit on top of that until the page loads again.
+  const [edit, setEdit] = useState<{ from: Loaded; set: Set<string> } | null>(null);
+  const done = useMemo(() => (edit && edit.from === data ? edit.set : new Set(data?.done ?? [])), [edit, data]);
+  const setDone: Dispatch<SetStateAction<Set<string>>> = useCallback((update) => {
+    if (!data) return;
+    setEdit((prev) => {
+      const base = prev && prev.from === data ? prev.set : new Set(data.done);
+      return { from: data, set: typeof update === 'function' ? update(base) : update };
+    });
+  }, [data]);
+  const courses = useMemo(
+    () => (data ? visibleCourses(data.rows, data.managed, ids).map((c) => ({ ...c, lessons: [...c.lessons].sort((a, b) => a.position - b.position) })) : null),
+    [data, ids],
+  );
   return (
     <div>
       <h1 className="m-0 text-xl font-semibold">My courses</h1>
       <p className="mb-4 mt-1 text-xs text-mute">Tick a lesson when you finish it. Your progress is saved.</p>
-      <UnlockLesson onUnlocked={reload} />
-      {!data ? (error ? <div role="alert" className="text-[13px] text-err">{error}</div> : <div className="text-mute">Loading...</div>)
-        : data.courses.length === 0 ? <div className="card text-mute">No courses yet. Join a class and your tutor will add courses.</div>
-        : <CourseList uid={uid} courses={data.courses} initialDone={data.done} />}
+      <UnlockLesson onUnlocked={() => { reload(); void refresh(); }} />
+      {!courses ? (error ? <div role="alert" className="text-[13px] text-err">{error}</div> : <div className="text-mute">Loading...</div>)
+        : courses.length === 0 ? <div className="card text-mute">No courses yet. Join a class and your tutor will add courses.</div>
+        : <CourseList uid={uid} courses={courses} done={done} setDone={setDone} />}
     </div>
   );
 }
 
-function CourseList({ uid, courses, initialDone }: { uid: string; courses: Course[]; initialDone: string[] }) {
-  const [done, setDone] = useState(() => new Set(initialDone));
+function CourseList({ uid, courses, done, setDone }: { uid: string; courses: Course[]; done: Set<string>; setDone: Dispatch<SetStateAction<Set<string>>> }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [reading, setReading] = useState<Set<string>>(new Set());
   const [problem, setProblem] = useState('');

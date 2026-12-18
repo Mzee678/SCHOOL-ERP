@@ -22,11 +22,11 @@ export default function UnlockLesson({ onUnlocked }: { onUnlocked: () => void })
   };
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)} aria-label="Unlock a lesson">
-      <h2 className="mb-1 mt-0 text-sm font-semibold">Unlock a lesson</h2>
-      <p className="m-0 mb-3 text-xs text-mute">Your tutor gives you a code at the start of the lesson. Type it here and the course appears below.</p>
+    <form className="card" onSubmit={(e) => void submit(e)} aria-label="Unlock a course">
+      <h2 className="mb-1 mt-0 text-sm font-semibold">Unlock a course</h2>
+      <p className="m-0 mb-3 text-xs text-mute">Your tutor gives you a code when the class starts. Type it here and the course appears below. When the class ends, it locks again until the next code.</p>
       <div className="flex flex-wrap gap-2.5">
-        <label htmlFor="unlock-code" className="sr-only">Lesson code</label>
+        <label htmlFor="unlock-code" className="sr-only">Course code</label>
         <input id="unlock-code" className="field max-w-[220px] !py-2.5 font-semibold uppercase tracking-widest" placeholder="ABC-123" maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false}
           value={code} onChange={(e) => setCode(e.target.value)} />
         <button type="submit" className="btn btn-primary" disabled={busy || normalizeCode(code) === ''}>{busy ? 'Checking...' : 'Unlock'}</button>

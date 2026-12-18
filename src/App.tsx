@@ -21,7 +21,7 @@ import Reports from './pages/staff/Reports';
 import Schools from './pages/staff/Schools';
 import SchoolPage from './pages/staff/SchoolPage';
 import Timetable from './pages/staff/Timetable';
-import MyTimetable from './pages/tutor/MyTimetable';
+import CoursePage from './pages/tutor/CoursePage';
 import TutorClasses from './pages/tutor/Classes';
 import ClassManager from './pages/tutor/ClassManager';
 import TutorCourses from './pages/tutor/Courses';
@@ -48,7 +48,7 @@ function Gate() {
         <Route index element={learner ? <LearnerHome /> : tutor ? <TutorClasses /> : staff ? <StaffOverview /> : family ? <FamilyHome /> : <ComingSoon />} />
         {tutor && <Route path="class/:id" element={<ClassManager />} />}
         {tutor && <Route path="courses" element={<TutorCourses />} />}
-        {tutor && <Route path="timetable" element={<MyTimetable />} />}
+        {tutor && <Route path="course/:slotId" element={<CoursePage />} />}
         {staff && <Route path="accounts" element={<Accounts />} />}
         {staff && <Route path="classes" element={<StaffClasses />} />}
         {staff && <Route path="reports" element={<Reports />} />}

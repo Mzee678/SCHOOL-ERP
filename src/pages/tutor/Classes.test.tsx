@@ -14,6 +14,7 @@ const renderPage = () => render(<MemoryRouter><Classes /></MemoryRouter>);
 
 beforeEach(() => {
   h.rpc.mockReset();
+  h.rpc.mockResolvedValue({ data: [], error: null });
   h.tables = { classes: ok([{ id: 'c1', name: 'Grade 6 Python', grade_level: 6, status: 'active', class_codes: [{ code: 'K7QM3XPD', is_active: true }, { code: 'OLDCODE2', is_active: false }], class_memberships: [{ student_id: 'a' }, { student_id: 'b' }] }]) };
 });
 
@@ -35,7 +36,7 @@ describe('Tutor classes', () => {
     await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('create_class', { p_name: 'Web club', p_grade: 5, p_tutor: null }));
   });
   it('shows the server message when creating fails', async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: 'Give the class a name' } });
+    h.rpc.mockImplementation(async (name: string) => (name === 'create_class' ? { data: null, error: { message: 'Give the class a name' } } : { data: [], error: null }));
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Create' }));
     expect(await screen.findByText('Give the class a name')).toBeInTheDocument();

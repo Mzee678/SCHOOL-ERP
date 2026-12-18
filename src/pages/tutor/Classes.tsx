@@ -6,6 +6,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
 import { prettyCode } from '../../lib/classCode';
 import { supabase } from '../../lib/supabase';
+import LiveCourses from './LiveCourses';
 import ParentRequests from './ParentRequests';
 import type { Msg } from './types';
 
@@ -36,6 +37,7 @@ export default function Classes() {
     <div>
       <h1 className="m-0 text-xl font-semibold">My classes</h1>
       <p className="mb-4 mt-1 text-xs text-mute">Create a class, share its code, then open it to control what your learners see.</p>
+      <LiveCourses />
       <section className="card max-w-[640px]"><h2 className="mb-3 mt-0 text-sm font-semibold">New class</h2>
         <div className="flex flex-wrap gap-2">
           <input aria-label="Class name" className="field !w-auto min-w-40 flex-1 !py-2.5" placeholder="Class name, like Grade 6 Python" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />

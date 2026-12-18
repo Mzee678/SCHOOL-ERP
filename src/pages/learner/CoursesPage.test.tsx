@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CoursesPage from './CoursesPage';
 
-const h = vi.hoisted(() => ({ tables: {} as Record<string, unknown>, log: [] as [string, string, unknown[]][], rpc: vi.fn() }));
+const h = vi.hoisted(() => ({ tables: {} as Record<string, unknown>, log: [] as [string, string, unknown[]][], rpc: vi.fn(), unlocked: [] as string[] }));
 vi.mock('../../lib/supabase', async () => {
   const { chain } = await import('../../test/mockSupabase');
   return { supabase: { from: (t: string) => chain(h.tables[t] ?? { data: [], error: null }, (m, a) => h.log.push([t, m, a])), rpc: (...a: unknown[]) => h.rpc(...a) } };
@@ -18,6 +18,8 @@ const course = { id: 'k1', title: 'Python basics', language: 'python', lessons: 
 beforeEach(() => {
   h.log = [];
   h.rpc.mockReset();
+  h.unlocked = [];
+  h.rpc.mockImplementation(async (name: string) => (name === 'my_unlocked_courses' ? { data: h.unlocked, error: null } : { data: null, error: null }));
   h.tables = { class_courses: ok([{ courses: course }, { courses: course }]), progress_records: ok([{ lesson_id: 'l1' }]) };
 });
 
@@ -90,20 +92,49 @@ describe('CoursesPage', () => {
   });
 });
 
-describe('CoursesPage: lessons that are unlocked with a code', () => {
-  const held = () => { h.tables.class_courses = ok([{ class_id: 'c1', courses: course }]); h.tables.timetable_slots = ok([{ class_id: 'c1', course_id: 'k1' }]); h.tables.session_checkins = ok([]); };
+describe('CoursesPage: courses that are unlocked with a code', () => {
+  const held = () => { h.tables.class_courses = ok([{ class_id: 'c1', courses: course }]); h.tables.timetable_slots = ok([{ class_id: 'c1', course_id: 'k1' }]); };
+  const redeemWith = (result: unknown, unlockIt = false) => h.rpc.mockImplementation(async (name: string) => {
+    if (name === 'my_unlocked_courses') return { data: h.unlocked, error: null };
+    if (unlockIt) h.unlocked = ['k1'];
+    return { data: result, error: null };
+  });
 
-  it('keeps a timetabled course out of sight until the learner uses a code for it', async () => {
+  it('keeps a timetabled course out of sight until the learner has used the code', async () => {
     held();
     render(<CoursesPage />);
     expect(await screen.findByText(/No courses yet/)).toBeInTheDocument();
     expect(screen.queryByText('Python basics')).not.toBeInTheDocument();
   });
 
-  it('shows it once a code has been used', async () => {
-    held(); h.tables.session_checkins = ok([{ course_id: 'k1' }]);
+  it('shows it while the class is running for this learner', async () => {
+    held(); h.unlocked = ['k1'];
     render(<CoursesPage />);
     expect(await screen.findByText('Python basics')).toBeInTheDocument();
+  });
+
+  it('hides it again by itself once the tutor ends the class', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    held(); h.unlocked = ['k1'];
+    render(<CoursesPage />);
+    expect(await screen.findByText('Python basics')).toBeInTheDocument();
+    h.unlocked = [];
+    await act(async () => { vi.advanceTimersByTime(30000); });
+    expect(await screen.findByText(/No courses yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Python basics')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('keeps the ticks the learner made while the course was open', async () => {
+    held(); h.unlocked = ['k1'];
+    render(<CoursesPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Lessons' }));
+    const [first, second] = screen.getAllByRole('checkbox');
+    expect(first).toBeChecked();          // already finished when the page loaded
+    expect(second).not.toBeChecked();
+    await userEvent.click(second);
+    expect(screen.getAllByRole('checkbox')[1]).toBeChecked();
+    expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
   });
 
   it('still shows a course the tutor gave the class by hand', async () => {
@@ -116,7 +147,7 @@ describe('CoursesPage: lessons that are unlocked with a code', () => {
   it('shows every course as before if the timetable has not been set up yet', async () => {
     h.tables.class_courses = ok([{ class_id: 'c1', courses: course }]);
     h.tables.timetable_slots = { data: null, error: { message: 'relation "public.timetable_slots" does not exist' } };
-    h.tables.session_checkins = { data: null, error: { message: 'relation "public.session_checkins" does not exist' } };
+    h.rpc.mockImplementation(async () => ({ data: null, error: { message: 'Could not find the function public.my_unlocked_courses without parameters in the schema cache' } }));
     render(<CoursesPage />);
     expect(await screen.findByText('Python basics')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -124,42 +155,44 @@ describe('CoursesPage: lessons that are unlocked with a code', () => {
 
   it('unlocks a course with a code and shows it', async () => {
     held();
-    h.rpc.mockImplementation(async () => { h.tables.session_checkins = ok([{ course_id: 'k1' }]); return { data: { ok: true, course_id: 'k1', course_title: 'Python basics' }, error: null }; });
+    redeemWith({ ok: true, course_id: 'k1', course_title: 'Python basics' }, true);
     render(<CoursesPage />);
     await screen.findByText(/No courses yet/);
-    await userEvent.type(screen.getByLabelText('Lesson code'), 'k7q-m3x');
+    await userEvent.type(screen.getByLabelText('Course code'), 'k7q-m3x');
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText('Unlocked: Python basics. You can find it below.')).toBeInTheDocument();
     expect(h.rpc).toHaveBeenCalledWith('redeem_session_code', { p_code: 'K7QM3X' });
-    expect(await screen.findByText(/Python basics/, { selector: 'b' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Lesson code')).toHaveValue('');
+    expect(await screen.findByText('Python basics', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Course code')).toHaveValue('');
   });
 
   it.each([
-    ['invalid', /not right/], ['expired', /expired/], ['locked', /Too many wrong tries/],
+    ['invalid', /not right/], ['expired', /expired/], ['ended', /class has ended.*next code/], ['locked', /Too many wrong tries/],
   ])('explains a %s code', async (reason, text) => {
     held();
-    h.rpc.mockResolvedValue({ data: { ok: false, reason }, error: null });
+    redeemWith({ ok: false, reason });
     render(<CoursesPage />);
-    await userEvent.type(await screen.findByLabelText('Lesson code'), 'ABC234');
+    await userEvent.type(await screen.findByLabelText('Course code'), 'ABC234');
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.getByLabelText('Lesson code')).toHaveValue('ABC234');
+    expect(screen.getByLabelText('Course code')).toHaveValue('ABC234');
+    expect(screen.queryByText('Python basics')).not.toBeInTheDocument();
   });
 
   it('does nothing for an empty code', async () => {
     render(<CoursesPage />);
-    await screen.findByLabelText('Lesson code');
+    await screen.findByLabelText('Course code');
     expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
-    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalledWith('redeem_session_code', expect.anything());
   });
 
   it('says when the codes have not been set up yet', async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: 'Could not find the function public.redeem_session_code(p_code) in the schema cache' } });
+    h.rpc.mockImplementation(async (name: string) => (name === 'redeem_session_code'
+      ? { data: null, error: { message: 'Could not find the function public.redeem_session_code(p_code) in the schema cache' } }
+      : { data: [], error: null }));
     render(<CoursesPage />);
-    await userEvent.type(await screen.findByLabelText('Lesson code'), 'ABC234');
+    await userEvent.type(await screen.findByLabelText('Course code'), 'ABC234');
     await userEvent.click(screen.getByRole('button', { name: 'Unlock' }));
     expect(await screen.findByText(/011_lesson_codes\.sql/)).toBeInTheDocument();
   });
 });
-
