@@ -10,7 +10,6 @@ import { supabase } from '../../lib/supabase';
 import { ALL_TABS, filterFiles } from '../../lib/workspace';
 import ClassAssignments from './ClassAssignments';
 import ClassAttendance from './ClassAttendance';
-import ClassLessons from './ClassLessons';
 import ClassNotes from './ClassNotes';
 import ClassQuizzes from './ClassQuizzes';
 import ClassSettings from './ClassSettings';
@@ -80,7 +79,6 @@ export default function ClassManager() {
       <div className="grid grid-cols-[1fr_340px] gap-4 max-lg:grid-cols-1">
         <div>
           <ClassSettings key={k.id} cls={k} onSaved={reload} />
-          <ClassLessons classId={k.id} classTitle={k.name} />
           <ClassNotes classId={k.id} />
           <ClassAssignments cls={k} />
           <ClassQuizzes classId={k.id} />

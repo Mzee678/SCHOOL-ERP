@@ -21,7 +21,7 @@ export function navFor(role: Role): NavItem[] {
   if (role === 'school' || role === 'admin') {
     return [
       { to: '/', label: 'Overview', icon: 'home' },
-      ...(role === 'admin' ? [{ to: '/schools', label: 'Schools', icon: 'home' as const }, { to: '/timetable', label: 'Timetable', icon: 'calendar' as const }] : []),
+      ...(role === 'admin' ? [{ to: '/schools', label: 'Schools', icon: 'home' as const }] : []),
       { to: '/accounts', label: 'Accounts', icon: 'join' },
       { to: '/classes', label: 'Classes', icon: 'book' },
       { to: '/reports', label: 'Reports', icon: 'code' },
