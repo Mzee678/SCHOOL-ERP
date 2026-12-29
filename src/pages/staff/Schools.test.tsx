@@ -10,7 +10,7 @@ vi.mock('../../lib/supabase', async () => {
 });
 const ok = (data: unknown) => ({ data, error: null });
 const Where = () => { const l = useLocation(); return <div data-testid="where">{l.pathname} {JSON.stringify(l.state)}</div>; };
-const renderPage = () => render(<MemoryRouter><Routes><Route path="/" element={<Schools />} /><Route path="/accounts" element={<Where />} /></Routes></MemoryRouter>);
+const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/" element={<Schools />} /><Route path="/accounts" element={<Where />} /></Routes></MemoryRouter>);
 
 beforeEach(() => {
   h.log = [];
@@ -44,4 +44,25 @@ describe('Schools', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Create administrator for Lakeside' }));
     expect((await screen.findByTestId('where')).textContent).toBe('/accounts {"role":"school","school":"s2"}');
   });
+
+  describe('search', () => {
+    it('narrows the list as you type', async () => {
+      renderPage();
+      await userEvent.type(await screen.findByRole('searchbox', { name: 'Search schools' }), 'lake');
+      expect(screen.getByText('Lakeside')).toBeInTheDocument();
+      expect(screen.queryByText('Green Hill')).not.toBeInTheDocument();
+    });
+    it('starts already filtered when the address has a search, as from the global search', async () => {
+      renderPage('/?q=green');
+      expect(await screen.findByText('Green Hill')).toBeInTheDocument();
+      expect(screen.queryByText('Lakeside')).not.toBeInTheDocument();
+    });
+    it('says when nothing matches and lets you clear it', async () => {
+      renderPage('/?q=zzz');
+      expect(await screen.findByText('No schools match "zzz".')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(screen.getByText('Lakeside')).toBeInTheDocument();
+    });
+  });
 });
+

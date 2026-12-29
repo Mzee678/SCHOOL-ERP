@@ -6,6 +6,7 @@ import { navFor } from '../nav';
 import { BrandName, Logo } from './Brand';
 import { Icon } from './Icon';
 import NotificationBell from './NotificationBell';
+import TopBar from './TopBar';
 
 const NAV_KEY = 'bs-nav';
 const readWide = (): boolean => { try { return localStorage.getItem(NAV_KEY) !== 'slim'; } catch { return true; } };
@@ -50,7 +51,7 @@ export default function Shell() {
           <Icon name="out" />{label('Sign out')}
         </button>
       </nav>
-      <main className="min-w-0 py-1.5"><Outlet /></main>
+      <main className="min-w-0 py-1.5">{(profile.role === 'admin' || profile.role === 'school') && <TopBar admin={profile.role === 'admin'} />}<Outlet /></main>
     </div>
   );
 }

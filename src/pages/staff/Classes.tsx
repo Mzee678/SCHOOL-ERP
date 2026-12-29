@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
@@ -10,6 +11,9 @@ import type { Msg } from '../tutor/types';
 interface Row { id: string; name: string; grade_level: number | null; status: string; schools: { name: string } | null; profiles: { display_name: string } | null; class_memberships: { student_id: string }[]; class_codes: { code: string; is_active: boolean }[] }
 
 export default function StaffClasses() {
+  const [params, setParams] = useSearchParams();
+  const search = params.get('q') ?? '';
+  const setSearch = (v: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (v) n.set('q', v); else n.delete('q'); return n; }, { replace: true });
   const { profile } = useAuth();
   const admin = profile?.role === 'admin';
   const [v, reload] = useReload();
@@ -39,6 +43,9 @@ export default function StaffClasses() {
     reload();
   };
 
+  const needle = search.trim().toLowerCase();
+  const shownClasses = (data?.classes ?? []).filter((c) => !needle || c.name.toLowerCase().includes(needle));
+
   return (
     <div>
       <h1 className="m-0 text-xl font-semibold">Classes</h1>
@@ -53,8 +60,15 @@ export default function StaffClasses() {
         <Status msg={msg} />
       </section>
       {error && <div role="alert" className="text-[13px] text-err">{error}</div>}
+      {data && data.classes.length > 0 && (
+        <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+          <input type="search" aria-label="Search classes" className="field !w-64 !py-2.5" placeholder="Search classes" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {search && <button type="button" className="btn" onClick={() => setSearch('')}>Clear search</button>}
+        </div>
+      )}
       {data?.classes.length === 0 && <div className="card text-mute">No classes yet.</div>}
-      {data?.classes.map((c) => {
+      {data && data.classes.length > 0 && shownClasses.length === 0 && <div className="card text-mute">No classes match "{search}".</div>}
+      {shownClasses.map((c) => {
         const code = c.class_codes.find((k) => k.is_active)?.code;
         return (
           <section key={c.id} className="card flex flex-wrap items-center justify-between gap-3">

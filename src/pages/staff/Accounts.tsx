@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
@@ -23,7 +23,14 @@ export default function Accounts() {
   const [role, setRole] = useState(preset.role ?? 'learner');
   const [school, setSchool] = useState(preset.school ?? '');
   const [text, setText] = useState('');
-  const [filter, setFilter] = useState('');
+  // The filters live in the address, so a link from the dashboard or from search lands on the right list.
+  const [params, setParams] = useSearchParams();
+  const roleParam = params.get('role') ?? '';
+  const filter = roles.includes(roleParam) ? roleParam : '';
+  const status = params.get('status') === 'active' || params.get('status') === 'inactive' ? (params.get('status') as string) : '';
+  const search = params.get('q') ?? '';
+  const setParam = (key: string, value: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (value) n.set(key, value); else n.delete(key); return n; }, { replace: true });
+  const clearFilters = () => setParams({}, { replace: true });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [created, setCreated] = useState<CreatedAccount[]>([]);
@@ -70,6 +77,10 @@ export default function Accounts() {
     reload();
   };
 
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (data?.people ?? []).filter((p) => (!filter || p.role === filter)
+    && (!status || p.is_active === (status === 'active'))
+    && words.every((w) => `${p.display_name} ${p.username}`.toLowerCase().includes(w)));
   const ok = created.filter((r) => r.ok);
   return (
     <div>
@@ -96,10 +107,14 @@ export default function Accounts() {
         {reset && <div className="mt-3" role="status"><b>New password for {reset.name}:</b> <code className="text-base">{reset.password}</code><div className="text-xs text-mute">Shown once. They must choose a new password when they sign in.</div></div>}
       </section>
       <section className="card">
-        <div className="mb-2 flex items-center justify-between"><h2 className="m-0 text-sm font-semibold">People</h2>
-          <select aria-label="Filter" className="field !w-auto !py-2" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Everyone</option>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2.5"><h2 className="m-0 mr-auto text-sm font-semibold">People</h2>
+          <input type="search" aria-label="Search people" className="field !w-52 !py-2" placeholder="Search name or username" value={search} onChange={(e) => setParam('q', e.target.value)} />
+          <select aria-label="Filter" className="field !w-auto !py-2" value={filter} onChange={(e) => setParam('role', e.target.value)}><option value="">Everyone</option>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+          <select aria-label="Status" className="field !w-auto !py-2" value={status} onChange={(e) => setParam('status', e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="inactive">Suspended</option></select>
+          {(filter || status || search) && <button type="button" className="btn" onClick={clearFilters}>Clear filters</button>}</div>
+        {data && <div className="mb-2 text-xs text-mute" role="status">{shown.length} {shown.length === 1 ? 'account matches' : 'accounts match'}{filter ? ` · ${ROLE_LABEL[filter]}` : ''}{status ? ` · ${status === 'active' ? 'Active' : 'Suspended'}` : ''}{search ? ` · “${search}”` : ''}</div>}
         {error && <div role="alert" className="text-[13px] text-err">{error}</div>}
-        {data?.people.filter((p) => !filter || p.role === filter).map((p) => (
+        {shown.map((p) => (
           <div key={p.id} className="row-item flex-wrap"><span className="chip">{p.display_name.slice(0, 2)}</span>
             <div className="min-w-0 flex-1"><b>{p.display_name}</b><small className="block text-xs text-mute">{p.username} · {p.role}{p.is_active ? '' : ' · suspended'}</small></div>
             {p.role === 'learner' && <select aria-label={`Grade for ${p.display_name}`} className="field !w-24 !py-2" value={gradeOf(p.student_profiles)} onChange={(e) => void setGrade(p.id, e.target.value)}><option value="">Grade</option>{Array.from({ length: 13 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{g}</option>)}</select>}
@@ -107,6 +122,7 @@ export default function Accounts() {
             {admin && <button type="button" className="btn" aria-label={`${p.is_active ? 'Suspend' : 'Activate'} ${p.display_name}`} onClick={() => void suspend(p)}>{p.is_active ? 'Suspend' : 'Activate'}</button>}</div>
         ))}
         {data?.people.length === 0 && <div className="text-mute">Nobody here yet.</div>}
+        {data && data.people.length > 0 && shown.length === 0 && <div className="text-mute">Nobody matches these filters.</div>}
       </section>
     </div>
   );

@@ -131,3 +131,80 @@ describe('Accounts (school administrator)', () => {
     await waitFor(() => expect(h.createAccounts).toHaveBeenCalledWith('learner', null, [{ name: 'Amina Noor', grade: 6 }]));
   });
 });
+
+describe('Accounts filters from the address', () => {
+  const renderUrl = (url: string) => render(<MemoryRouter initialEntries={[url]}><Accounts /></MemoryRouter>);
+  const people = () => document.querySelectorAll('.row-item');
+
+  it('shows only tutors for ?role=tutor, as when the Tutors number is clicked', async () => {
+    renderUrl('/accounts?role=tutor');
+    expect(await screen.findByText('Karla Mwangi')).toBeInTheDocument();
+    expect(screen.queryByText('Amina Noor')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Filter')).toHaveValue('tutor');
+  });
+
+  it('shows only active accounts for ?status=active', async () => {
+    renderUrl('/accounts?status=active');
+    expect(await screen.findByText('Amina Noor')).toBeInTheDocument();
+    expect(screen.queryByText('Karla Mwangi')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('active');
+  });
+
+  it('shows only suspended accounts for ?status=inactive', async () => {
+    renderUrl('/accounts?status=inactive');
+    expect(await screen.findByText('Karla Mwangi')).toBeInTheDocument();
+    expect(screen.queryByText('Amina Noor')).not.toBeInTheDocument();
+  });
+
+  it('searches names and usernames for ?q=, as when a search result is clicked', async () => {
+    renderUrl('/accounts?q=noor42');
+    expect(await screen.findByText('Amina Noor')).toBeInTheDocument();
+    expect(screen.queryByText('Karla Mwangi')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search people' })).toHaveValue('noor42');
+  });
+
+  it('uses every filter together, not one at a time', async () => {
+    renderUrl('/accounts?role=learner&status=inactive');
+    expect(await screen.findByText('Nobody matches these filters.')).toBeInTheDocument();
+    expect(people()).toHaveLength(0);
+    expect(screen.getByText(/0 accounts match/)).toHaveTextContent('0 accounts match · Learners · Suspended');
+  });
+
+  it('says how many accounts match', async () => {
+    renderUrl('/accounts?role=tutor');
+    await screen.findByText('Karla Mwangi');
+    expect(screen.getByText(/1 account matches/)).toHaveTextContent('1 account matches · Tutors');
+  });
+
+  it('changes the list when a filter is chosen, and can clear them all', async () => {
+    renderUrl('/accounts');
+    await screen.findByText('Amina Noor');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'active');
+    expect(screen.queryByText('Karla Mwangi')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Karla Mwangi')).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('');
+  });
+
+  it('narrows the list as you type', async () => {
+    renderUrl('/accounts');
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Search people' }), 'karla');
+    expect(screen.getByText('Karla Mwangi')).toBeInTheDocument();
+    expect(screen.queryByText('Amina Noor')).not.toBeInTheDocument();
+  });
+
+  it('ignores a role or status that does not exist', async () => {
+    renderUrl('/accounts?role=wizard&status=maybe');
+    expect(await screen.findByText('Amina Noor')).toBeInTheDocument();
+    expect(screen.getByText('Karla Mwangi')).toBeInTheDocument();
+  });
+
+  it('does not let a school administrator filter to roles they cannot see', async () => {
+    h.role = 'school';
+    renderUrl('/accounts?role=school');
+    expect(await screen.findByText('Amina Noor')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter')).toHaveValue('');
+  });
+});
+
