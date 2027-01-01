@@ -85,7 +85,7 @@ export default function Accounts() {
   return (
     <div>
       <h1 className="m-0 text-xl font-semibold">Accounts</h1>
-      <p className="mb-4 mt-1 text-xs text-mute">Learners and tutors cannot sign themselves up. You create every account here. <Link to="/learners">Search, filter and export learners</Link></p>
+      <p className="mb-4 mt-1 text-xs text-mute">Learners and tutors cannot sign themselves up. You create every account here. <Link to="/register">Register learners</Link> · <Link to="/learners">Search, filter and export learners</Link></p>
       <section className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">Create accounts</h2>
         <div className="mb-2.5 flex flex-wrap gap-2">
           <select aria-label="Account type" className="field !w-auto !py-2.5" value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>

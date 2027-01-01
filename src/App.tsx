@@ -16,6 +16,7 @@ import Workspace from './pages/learner/Workspace';
 import FamilyHome from './pages/family/Home';
 import Learners from './pages/staff/Learners';
 import LearnerProfile from './pages/staff/LearnerProfile';
+import Register from './pages/staff/Register';
 import Accounts from './pages/staff/Accounts';
 import StaffClasses from './pages/staff/Classes';
 import StaffOverview from './pages/staff/Overview';
@@ -51,6 +52,7 @@ function Gate() {
         {staff && <Route path="accounts" element={<Accounts />} />}
         {staff && <Route path="learners" element={<Learners />} />}
         {staff && <Route path="learners/:id" element={<LearnerProfile />} />}
+        {staff && <Route path="register" element={<Register />} />}
         {staff && <Route path="classes" element={<StaffClasses />} />}
         {staff && <Route path="reports" element={<Reports />} />}
         {profile.role === 'admin' && <Route path="schools" element={<Schools />} />}

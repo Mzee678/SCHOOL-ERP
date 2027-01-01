@@ -1,4 +1,4 @@
-export interface NewPerson { name: string; grade?: number }
+export interface NewPerson { name: string; grade?: number; gender?: string }
 export interface CreatedAccount { name: string; username?: string; password?: string; ok: boolean; error?: string }
 
 /** One learner per line: "Amina Noor, 6". Grade must be 1 to 13. */
