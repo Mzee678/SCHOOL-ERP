@@ -22,7 +22,7 @@ function printSheet(rows: CreatedAccount[], school: string) {
   w.print();
 }
 
-export default function Register() {
+export default function Register({ embedded, onDone }: { embedded?: boolean; onDone?: () => void }) {
   const admin = useAuth().profile?.role === 'admin';
   const [school, setSchool] = useState('');
   const [one, setOne] = useState<Row>(blank);
@@ -67,6 +67,7 @@ export default function Register() {
     setFailures(bad.map((b) => `${fullName(b.r)}: ${b.why}`));
     setMsg({ ok: bad.length === 0, text: `${good.length} registered${bad.length ? `, ${bad.length} failed` : ''}.` });
     setBusy(false);
+    if (good.length) onDone?.();
     return bad.map((b) => b.r);
   };
 
@@ -88,8 +89,8 @@ export default function Register() {
 
   return (
     <div>
-      <Link to="/accounts" className="text-xs text-mute">← Accounts</Link>
-      <h1 className="mb-3 mt-2 text-xl font-semibold">Register learners</h1>
+      {!embedded && <><Link to="/accounts" className="text-xs text-mute">← Accounts</Link>
+        <h1 className="mb-3 mt-2 text-xl font-semibold">Register learners</h1></>}
       {error && <div role="alert" className="text-[13px] text-err">{error}</div>}
       {admin && <select aria-label="School" className="field mb-3 !w-auto !py-2.5" value={school} onChange={(e) => setSchool(e.target.value)}><option value="">School...</option>{data?.map((s) => <option key={s.id} value={s.id}>{s.name}{s.code ? '' : ' (no code)'}</option>)}</select>}
       <div className="grid gap-3 md:grid-cols-2">

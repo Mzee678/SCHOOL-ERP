@@ -36,30 +36,10 @@ describe('Accounts (admin)', () => {
     expect(await screen.findByLabelText('Grade for Amina Noor')).toHaveValue('6');
     expect(screen.getByText(/karla · tutor · suspended/)).toBeInTheDocument();
   });
-  it('creates learners for the chosen school and shows each password once', async () => {
+  it('shows the registration form and bulk upload for learners', async () => {
     renderAt();
-    await userEvent.selectOptions(await screen.findByLabelText('School'), 's1');
-    await userEvent.type(screen.getByLabelText(/One learner per line/), 'Amina Noor, 6');
-    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
-    await waitFor(() => expect(h.createAccounts).toHaveBeenCalledWith('learner', 's1', [{ name: 'Amina Noor', grade: 6 }]));
-    expect(await screen.findByText('k7mq3xpd2a')).toBeInTheDocument();
-    expect(screen.getByText('1 account(s) created.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download as CSV' })).toBeInTheDocument();
-  });
-  it('asks for a school before creating a learner', async () => {
-    renderAt();
-    await userEvent.type(await screen.findByLabelText(/One learner per line/), 'Amina Noor, 6');
-    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
-    expect(screen.getByText('Choose a school.')).toBeInTheDocument();
-    expect(h.createAccounts).not.toHaveBeenCalled();
-  });
-  it('rejects a learner line without a grade, before calling the service', async () => {
-    renderAt();
-    await userEvent.selectOptions(await screen.findByLabelText('School'), 's1');
-    await userEvent.type(screen.getByLabelText(/One learner per line/), 'Amina Noor');
-    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
-    expect(screen.getByText(/needs a name and a grade/)).toBeInTheDocument();
-    expect(h.createAccounts).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Register learner' })).toBeInTheDocument();
+    expect(screen.getByLabelText('CSV file')).toBeInTheDocument();
   });
   it('reports accounts that failed', async () => {
     h.createAccounts.mockResolvedValue([{ name: 'Amina Noor', ok: false, error: 'Choose a grade from 1 to 13' }]);
@@ -123,12 +103,6 @@ describe('Accounts (school administrator)', () => {
     expect([...(type as HTMLSelectElement).options].map((o) => o.value)).toEqual(['learner', 'tutor']);
     expect(screen.queryByLabelText('School')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Suspend/ })).not.toBeInTheDocument();
-  });
-  it('creates learners without choosing a school (the server uses their own)', async () => {
-    renderAt();
-    await userEvent.type(await screen.findByLabelText(/One learner per line/), 'Amina Noor, 6');
-    await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
-    await waitFor(() => expect(h.createAccounts).toHaveBeenCalledWith('learner', null, [{ name: 'Amina Noor', grade: 6 }]));
   });
 });
 

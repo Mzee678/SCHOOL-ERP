@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
+import Register from './Register';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -85,15 +86,17 @@ export default function Accounts() {
   return (
     <div>
       <h1 className="m-0 text-xl font-semibold">Accounts</h1>
-      <p className="mb-4 mt-1 text-xs text-mute">Learners and tutors cannot sign themselves up. You create every account here. <Link to="/register">Register learners</Link> · <Link to="/learners">Search, filter and export learners</Link></p>
+      <p className="mb-4 mt-1 text-xs text-mute">Learners and tutors cannot sign themselves up. You create every account here. <Link to="/learners">Search, filter and export learners</Link></p>
       <section className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">Create accounts</h2>
         <div className="mb-2.5 flex flex-wrap gap-2">
           <select aria-label="Account type" className="field !w-auto !py-2.5" value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
-          {admin && <select aria-label="School" className="field !w-auto !py-2.5" value={school} onChange={(e) => setSchool(e.target.value)}><option value="">School...</option>{data?.schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+          {admin && role === 'school' && <select aria-label="School" className="field !w-auto !py-2.5" value={school} onChange={(e) => setSchool(e.target.value)}><option value="">School...</option>{data?.schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
         </div>
+        {role === 'learner' ? <Register embedded onDone={reload} /> : <>
         <label htmlFor="ac-text" className="mb-1 block text-xs text-mute">{role === 'learner' ? 'One learner per line: Name, grade (for example Amina Noor, 6)' : 'One name per line'}</label>
         <textarea id="ac-text" className="field mb-3 h-[110px]" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void create()}>Create accounts</button>
+        </>}
         <Status msg={msg} />
         {ok.length > 0 && (
           <div className="mt-3"><h3 className="mb-1 text-sm font-semibold">Save these now. Passwords are shown only once.</h3>
