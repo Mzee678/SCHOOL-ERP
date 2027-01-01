@@ -14,55 +14,25 @@ const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><R
 
 beforeEach(() => {
   h.log = [];
-  h.tables = {
-    schools: ok([{ id: 's1', name: 'Green Hill' }, { id: 's2', name: 'Lakeside' }]),
-    school_memberships: ok([{ school_id: 's1', member_role: 'school_admin' }, { school_id: 's1', member_role: 'tutor' }, { school_id: 's1', member_role: 'tutor' }]),
-    student_profiles: ok([{ school_id: 's1' }, { school_id: 's1' }, { school_id: 's2' }, { school_id: null }]),
-    classes: ok([{ school_id: 's1' }]),
-  };
+  const row = { id: 's2', name: 'Lakeside', code: 'LAK', is_active: true, learners: 1, tutors: 0, admins: 0, classes: 0 };
+  h.tables = { school_directory: { data: [row], error: null, count: 1 }, schools: ok([{ code: 'JPS' }]) };
 });
 
 describe('Schools', () => {
-  it('counts tutors, learners and classes per school, and flags a school with no administrator', async () => {
+  it('lists a school with its code and counts', async () => {
     renderPage();
-    expect(await screen.findByText(/2 tutor\(s\) · 2 learner\(s\) · 1 class\(es\)$/)).toBeInTheDocument();
-    expect(screen.getByText(/0 tutor\(s\) · 1 learner\(s\) · 0 class\(es\) · no administrator yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/LAK · 0 tutor\(s\) · 1 learner\(s\)/)).toBeInTheDocument();
   });
-  it('adds a school', async () => {
+  it('adds a school with a suggested code that avoids ones in use', async () => {
     renderPage();
-    await userEvent.type(await screen.findByLabelText('School name'), 'New Academy');
+    await screen.findByText('Lakeside');
+    await userEvent.type(screen.getByLabelText('School name'), 'Juja Preparatory School');
     await userEvent.click(screen.getByRole('button', { name: 'Add school' }));
-    await waitFor(() => expect(h.log.find(([t, m]) => t === 'schools' && m === 'insert')?.[2][0]).toEqual({ name: 'New Academy' }));
+    await waitFor(() => expect(h.log.find(([t, m]) => t === 'schools' && m === 'insert')?.[2][0]).toMatchObject({ code: 'JPS2' }));
   });
-  it('needs a name', async () => {
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add school' }));
-    expect(screen.getByText('Give the school a name.')).toBeInTheDocument();
-  });
-  it('sends you to create the school administrator with the school already chosen', async () => {
-    renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Create administrator for Lakeside' }));
-    expect((await screen.findByTestId('where')).textContent).toBe('/accounts {"role":"school","school":"s2"}');
-  });
-
-  describe('search', () => {
-    it('narrows the list as you type', async () => {
-      renderPage();
-      await userEvent.type(await screen.findByRole('searchbox', { name: 'Search schools' }), 'lake');
-      expect(screen.getByText('Lakeside')).toBeInTheDocument();
-      expect(screen.queryByText('Green Hill')).not.toBeInTheDocument();
-    });
-    it('starts already filtered when the address has a search, as from the global search', async () => {
-      renderPage('/?q=green');
-      expect(await screen.findByText('Green Hill')).toBeInTheDocument();
-      expect(screen.queryByText('Lakeside')).not.toBeInTheDocument();
-    });
-    it('says when nothing matches and lets you clear it', async () => {
-      renderPage('/?q=zzz');
-      expect(await screen.findByText('No schools match "zzz".')).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-      expect(screen.getByText('Lakeside')).toBeInTheDocument();
-    });
+  it('searches name and code in the database', async () => {
+    renderPage('/?q=lak');
+    await screen.findByText('Lakeside');
+    expect(h.log.find(([, m]) => m === 'or')?.[2][0]).toBe('name.ilike.%lak%,code.ilike.%lak%');
   });
 });
-

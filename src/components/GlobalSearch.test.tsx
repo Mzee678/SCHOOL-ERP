@@ -79,7 +79,7 @@ describe('GlobalSearch', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/accounts?role=tutor&q=karla');
     typeIn('green'); await settle();
     await act(async () => { within(screen.getByRole('group', { name: 'Schools' })).getByRole('button').click(); });
-    expect(screen.getByTestId('where')).toHaveTextContent('/schools?q=Green%20Hill%20School');
+    expect(screen.getByTestId('where')).toHaveTextContent('/schools/s1');
     typeIn('green'); await settle();
     await act(async () => { within(screen.getByRole('group', { name: 'Classes' })).getByRole('button').click(); });
     expect(screen.getByTestId('where')).toHaveTextContent('/classes?q=Grade%206%20Python');

@@ -19,7 +19,7 @@ async function run(q: string, admin: boolean): Promise<Results> {
   const [le, tu, sc, cl] = await Promise.all([
     people('learner'),
     people('tutor'),
-    admin ? supabase.from('schools').select('id,name').ilike('name', like).order('name').limit(5) : nothing,
+    admin ? supabase.from('schools').select('id,name').or(`name.ilike.${like},code.ilike.${like}`).order('name').limit(5) : nothing,
     supabase.from('classes').select('id,name,schools(name)').ilike('name', like).order('name').limit(5),
   ]);
   const failed = [le, tu, sc, cl].find((r) => r.error);
@@ -28,7 +28,7 @@ async function run(q: string, admin: boolean): Promise<Results> {
   return {
     learners: ((le.data ?? []) as { id: string; display_name: string; username: string }[]).map(person('learner')),
     tutors: ((tu.data ?? []) as { id: string; display_name: string; username: string }[]).map(person('tutor')),
-    schools: ((sc.data ?? []) as { id: string; name: string }[]).map((s) => ({ id: s.id, title: s.name, sub: 'School', to: `/schools?q=${encodeURIComponent(s.name)}` })),
+    schools: ((sc.data ?? []) as { id: string; name: string }[]).map((s) => ({ id: s.id, title: s.name, sub: 'School', to: `/schools/${s.id}` })),
     classes: ((cl.data ?? []) as unknown as { id: string; name: string; schools: { name: string } | { name: string }[] | null }[]).map((c) => ({ id: c.id, title: c.name, sub: first(c.schools)?.name ?? 'Class', to: `/classes?q=${encodeURIComponent(c.name)}` })),
   };
 }
