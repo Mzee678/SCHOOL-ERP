@@ -14,6 +14,8 @@ import QuizPage from './pages/learner/QuizPage';
 import ToolPage from './pages/learner/ToolPage';
 import Workspace from './pages/learner/Workspace';
 import FamilyHome from './pages/family/Home';
+import Learners from './pages/staff/Learners';
+import LearnerProfile from './pages/staff/LearnerProfile';
 import Accounts from './pages/staff/Accounts';
 import StaffClasses from './pages/staff/Classes';
 import StaffOverview from './pages/staff/Overview';
@@ -47,6 +49,8 @@ function Gate() {
         {tutor && <Route path="class/:id" element={<ClassManager />} />}
         {tutor && <Route path="courses" element={<TutorCourses />} />}
         {staff && <Route path="accounts" element={<Accounts />} />}
+        {staff && <Route path="learners" element={<Learners />} />}
+        {staff && <Route path="learners/:id" element={<LearnerProfile />} />}
         {staff && <Route path="classes" element={<StaffClasses />} />}
         {staff && <Route path="reports" element={<Reports />} />}
         {profile.role === 'admin' && <Route path="schools" element={<Schools />} />}
