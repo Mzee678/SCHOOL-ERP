@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
+import EditPerson from '../../components/EditPerson';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -52,6 +53,7 @@ export default function LearnerProfile() {
         <p className="text-[13px]">School: {data.school || '-'}<br />Status: {l.is_active ? 'Active' : 'Suspended'}<br />Registered: {formatDay(l.created_at)}</p>
         <label className="text-[13px]">Grade <select className="field !w-24 !py-2" value={sp(l)?.grade_level ?? ''} onChange={(e) => e.target.value && void run('set_student_grade', { p_student: l.id, p_grade: Number(e.target.value) })}><option value="">-</option>{Array.from({ length: 13 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
         <div className="mt-3 flex flex-wrap gap-2">
+          <EditPerson id={l.id} name={l.display_name} onDone={reload} />
           <button type="button" className="btn" onClick={() => void reset()}>Reset password</button>
           {admin && <button type="button" className="btn" onClick={() => window.confirm(`${l.is_active ? 'Suspend' : 'Activate'} ${l.display_name}?`) && void run('admin_set_active', { p_user: l.id, p_active: !l.is_active })}>{l.is_active ? 'Suspend' : 'Activate'}</button>}
           <button type="button" className="btn" onClick={() => downloadText(`${l.username}.csv`, learnersCsv([l], new Map([[data.schoolId, data.school]])))}>Export</button>

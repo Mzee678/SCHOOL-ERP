@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import Register from './Register';
+import EditPerson from '../../components/EditPerson';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -121,6 +122,7 @@ export default function Accounts() {
           <div key={p.id} className="row-item flex-wrap"><span className="chip">{p.display_name.slice(0, 2)}</span>
             <div className="min-w-0 flex-1"><b>{p.display_name}</b><small className="block text-xs text-mute">{p.username} · {p.role}{p.is_active ? '' : ' · suspended'}</small></div>
             {p.role === 'learner' && <select aria-label={`Grade for ${p.display_name}`} className="field !w-24 !py-2" value={gradeOf(p.student_profiles)} onChange={(e) => void setGrade(p.id, e.target.value)}><option value="">Grade</option>{Array.from({ length: 13 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{g}</option>)}</select>}
+            <EditPerson id={p.id} name={p.display_name} onDone={reload} />
             <button type="button" className="btn" aria-label={`Reset password for ${p.display_name}`} onClick={() => void doReset(p)}>Reset password</button>
             {admin && <button type="button" className="btn" aria-label={`${p.is_active ? 'Suspend' : 'Activate'} ${p.display_name}`} onClick={() => void suspend(p)}>{p.is_active ? 'Suspend' : 'Activate'}</button>}</div>
         ))}
