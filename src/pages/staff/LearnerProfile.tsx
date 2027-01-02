@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import EditPerson from '../../components/EditPerson';
+import LearnerExtras from '../../components/LearnerExtras';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -20,12 +21,13 @@ export default function LearnerProfile() {
   const [msg, setMsg] = useState<Msg | null>(null);
   const [password, setPassword] = useState('');
   const { data, error } = useAsync(async () => {
-    const p = await supabase.from('profiles').select('id,username,display_name,is_active,created_at,student_profiles(grade_level,school_id)').eq('id', id).eq('role', 'learner').maybeSingle();
+    const p = await supabase.from('learner_directory').select('*').eq('id', id).maybeSingle();
     if (p.error) throw new Error(p.error.message);
     const learner = p.data as unknown as Learner | null;
     const schoolId = learner ? sp(learner)?.school_id : null;
     const sc = schoolId ? await supabase.from('schools').select('name').eq('id', schoolId).maybeSingle() : null;
-    return { learner, schoolId: schoolId ?? '', school: (sc?.data as { name: string } | null)?.name ?? '' };
+    const log = await supabase.from('account_activity').select('id,action,at').eq('user_id', id).order('at', { ascending: false }).limit(20);
+    return { log: (log.data ?? []) as { id: number; action: string; at: string }[], learner, schoolId: schoolId ?? '', school: (sc?.data as { name: string } | null)?.name ?? '' };
   }, [id, v]);
 
   if (error) return <div role="alert" className="text-[13px] text-err">{error}</div>;
@@ -61,6 +63,8 @@ export default function LearnerProfile() {
         <Status msg={msg} />
         {password && <div role="status"><b>New password:</b> <code>{password}</code><div className="text-xs text-mute">Shown once. Copy it now.</div></div>}
       </section>
+      <LearnerExtras id={l.id} admin={admin} active={l.is_active} school={data.schoolId} />
+      {data.log.length > 0 && <section className="card max-w-[560px]"><h2 className="mt-0 text-sm font-semibold">History</h2>{data.log.map((a) => <div key={a.id} className="text-xs text-mute">{formatDay(a.at)} · {a.action}</div>)}</section>}
     </div>
   );
 }

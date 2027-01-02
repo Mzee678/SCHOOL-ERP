@@ -3,6 +3,7 @@ import { useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import Register from './Register';
 import EditPerson from '../../components/EditPerson';
+import Reveal from '../../components/Reveal';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -88,6 +89,7 @@ export default function Accounts() {
     <div>
       <h1 className="m-0 text-xl font-semibold">Accounts</h1>
       <p className="mb-4 mt-1 text-xs text-mute">Learners and tutors cannot sign themselves up. You create every account here. <Link to="/learners">Search, filter and export learners</Link></p>
+      <Reveal label="Add accounts" startOpen={!!preset.role}>
       <section className="card"><h2 className="mb-3 mt-0 text-sm font-semibold">Create accounts</h2>
         <div className="mb-2.5 flex flex-wrap gap-2">
           <select aria-label="Account type" className="field !w-auto !py-2.5" value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
@@ -110,6 +112,7 @@ export default function Accounts() {
         {created.filter((r) => !r.ok).map((r, i) => <div key={i} className="mt-1 text-[13px] text-err">{r.name}: {r.error}</div>)}
         {reset && <div className="mt-3" role="status"><b>New password for {reset.name}:</b> <code className="text-base">{reset.password}</code><div className="text-xs text-mute">Shown once. They must choose a new password when they sign in.</div></div>}
       </section>
+      </Reveal>
       <section className="card">
         <div className="mb-3 flex flex-wrap items-center gap-2.5"><h2 className="m-0 mr-auto text-sm font-semibold">People</h2>
           <input type="search" aria-label="Search people" className="field !w-52 !py-2" placeholder="Search name or username" value={search} onChange={(e) => setParam('q', e.target.value)} />

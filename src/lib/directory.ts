@@ -1,22 +1,23 @@
 import { supabase } from './supabase';
 
-export interface Filters { q: string; school: string; grade: string; status: string; from: string; to: string; sort: string }
-export interface Learner { id: string; username: string; display_name: string; is_active: boolean; created_at: string; student_profiles: Sp | Sp[] | null }
-interface Sp { grade_level: number | null; school_id: string | null }
-export const sp = (l: Learner): Sp | null => (Array.isArray(l.student_profiles) ? l.student_profiles[0] ?? null : l.student_profiles);
+export interface Filters { q: string; school: string; grade: string; status: string; gender: string; from: string; to: string; sort: string }
+export interface Learner { id: string; username: string; display_name: string; is_active: boolean; created_at: string; school_id: string | null; grade_level: number | null }
+export const sp = (l: Learner) => l;
 
 const SORTS: Record<string, [string, boolean]> = { az: ['display_name', true], za: ['display_name', false], newest: ['created_at', false], oldest: ['created_at', true] };
 
 /** One database query for the screen and the export, so both always agree. */
 export function learnerQuery(f: Filters) {
-  const join = f.school || f.grade ? '!inner' : '';
-  let q = supabase.from('profiles').select(`id,username,display_name,is_active,created_at,student_profiles${join}(grade_level,school_id)`, { count: 'exact' }).eq('role', 'learner');
+  let q = supabase.from('learner_directory').select('*', { count: 'exact' });
   for (const word of f.q.replace(/[,()%*\\]/g, ' ').split(/\s+/).filter(Boolean)) q = q.or(`display_name.ilike.%${word}%,username.ilike.%${word}%`);
-  if (f.school) q = q.eq('student_profiles.school_id', f.school);
-  if (f.grade) q = q.eq('student_profiles.grade_level', Number(f.grade));
+  if (f.school) q = q.eq('school_id', f.school);
+  if (f.grade) q = q.eq('grade_level', Number(f.grade));
   if (f.status) q = q.eq('is_active', f.status === 'active');
+  if (f.gender) q = q.eq('gender', f.gender);
   if (f.from) q = q.gte('created_at', `${f.from}T00:00:00+03:00`);
   if (f.to) q = q.lte('created_at', `${f.to}T23:59:59+03:00`);
+  if (f.sort === 'grade') return q.order('grade_level', { ascending: true }).order('display_name').order('id');
+  if (f.sort === 'school') return q.order('school_name').order('display_name').order('id');
   const [col, ascending] = SORTS[f.sort] ?? SORTS.az!;
   return q.order(col, { ascending }).order('id');
 }

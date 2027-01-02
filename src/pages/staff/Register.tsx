@@ -7,21 +7,12 @@ import { credentialsCsv, type CreatedAccount } from '../../lib/accounts';
 import { createAccounts } from '../../lib/api';
 import { downloadText } from '../../lib/download';
 import { fullName, parseRows, rowProblem, type Row } from '../../lib/register';
+import { printSheet } from '../../lib/printSheet';
 import { initials } from '../../lib/schools';
 import { supabase } from '../../lib/supabase';
 import type { Msg } from '../tutor/types';
 
 const blank: Row = { first: '', second: '', gender: '', grade: '' };
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function printSheet(rows: CreatedAccount[], school: string) {
-  const w = window.open('', '_blank');
-  if (!w) return;
-  w.document.write(`<style>body{font-family:sans-serif;color:#222}div{border:1px dashed #555;padding:12px;margin:8px 0;break-inside:avoid}</style>${rows.map((r) => `<div><b>${esc(r.name)}</b><br>${esc(school)}<br>Username: <code>${esc(r.username ?? '')}</code><br>Password: <code>${esc(r.password ?? '')}</code></div>`).join('')}`);
-  w.document.close();
-  w.print();
-}
-
 export default function Register({ embedded, onDone }: { embedded?: boolean; onDone?: () => void }) {
   const admin = useAuth().profile?.role === 'admin';
   const [school, setSchool] = useState('');
@@ -85,6 +76,16 @@ export default function Register({ embedded, onDone }: { embedded?: boolean; onD
     if (left) setText([...invalid, ...left].map((r) => [r.first, r.second, r.gender, r.grade].join(',')).join('\n'));
   };
 
+  const readFile = async (file?: File) => {
+    if (!file) return;
+    try {
+      if (!/\.xlsx$/i.test(file.name)) return setText(await file.text());
+      const { default: readXlsx } = await import('read-excel-file');
+      const sheet = await readXlsx(file);
+      setText(sheet.map((r) => r.map((c) => String(c ?? '').replace(/[,;\t\n]/g, ' ')).join(',')).join('\n'));
+    } catch { setMsg({ ok: false, text: 'That file could not be read.' }); }
+  };
+
   const input = (k: 'first' | 'second', label: string) => <input aria-label={label} placeholder={label} className="field !py-2.5" maxLength={29} value={one[k]} onChange={(e) => setOne({ ...one, [k]: e.target.value })} />;
 
   return (
@@ -108,8 +109,8 @@ export default function Register({ embedded, onDone }: { embedded?: boolean; onD
       </div>
       <section className="card">
         <h2 className="mb-2 mt-0 text-sm font-semibold">Many learners</h2>
-        <p className="text-xs text-mute">One per line: First name, Second name, Gender, Grade. Or upload a CSV (in Excel, use Save As and choose CSV).</p>
-        <input type="file" accept=".csv,text/csv" aria-label="CSV file" className="mb-2 text-xs" onChange={(e) => { void e.target.files?.[0]?.text().then(setText); e.target.value = ''; }} />
+        <p className="text-xs text-mute">One per line: First name, Second name, Gender, Grade. Or upload a CSV or Excel (.xlsx) file.</p>
+        <input type="file" accept=".csv,.xlsx,text/csv" aria-label="CSV file" className="mb-2 text-xs" onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ''; }} />
         <textarea aria-label="Learners" className="field h-[120px]" value={text} onChange={(e) => setText(e.target.value)} />
         {typeof parsed === 'string' && <div role="alert" className="text-[13px] text-err">{parsed}</div>}
         {checked.map((c, i) => <div key={i} className={`text-xs ${c.problem ? 'text-err' : 'text-mute'}`}>{i + 1}. {fullName(c.r) || '(no name)'} · {c.r.gender} · grade {c.r.grade}{c.problem ? ` · ${c.problem}` : ''}{c.duplicate ? ' · possible duplicate' : ''}</div>)}

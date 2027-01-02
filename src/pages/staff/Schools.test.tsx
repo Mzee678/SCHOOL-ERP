@@ -26,6 +26,7 @@ describe('Schools', () => {
   it('adds a school with a suggested code that avoids ones in use', async () => {
     renderPage();
     await screen.findByText('Lakeside');
+    await userEvent.click(screen.getByRole('button', { name: 'Add school' }));
     await userEvent.type(screen.getByLabelText('School name'), 'Juja Preparatory School');
     await userEvent.click(screen.getByRole('button', { name: 'Add school' }));
     await waitFor(() => expect(h.log.find(([t, m]) => t === 'schools' && m === 'insert')?.[2][0]).toMatchObject({ code: 'JPS2' }));

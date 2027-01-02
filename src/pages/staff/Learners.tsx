@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
+import AssignClass from '../../components/AssignClass';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
 import { learnerQuery, learnersCsv, sp, type Filters, type Learner } from '../../lib/directory';
+import { credentialsCsv } from '../../lib/accounts';
+import { resetPassword } from '../../lib/api';
+import { printSheet } from '../../lib/printSheet';
 import { downloadText } from '../../lib/download';
 import { formatDay } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
@@ -16,7 +20,7 @@ export default function Learners() {
   const admin = useAuth().profile?.role === 'admin';
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
-  const f: Filters = { q: get('q'), school: get('school'), grade: get('grade'), status: get('status'), from: get('from'), to: get('to'), sort: get('sort') || 'az' };
+  const f: Filters = { q: get('q'), school: get('school'), grade: get('grade'), status: get('status'), gender: get('gender'), from: get('from'), to: get('to'), sort: get('sort') || 'az' };
   const page = Math.max(1, Number(get('page')) || 1);
   const key = JSON.stringify(f);
   const set = (k: string, value: string) => setParams((prev) => {
@@ -70,6 +74,20 @@ export default function Learners() {
     setPicked(new Map()); setBusy(false); reload();
   };
 
+  const printLogins = async () => {
+    if (!window.confirm(`This gives ${picked.size} learner(s) NEW passwords. Their old ones stop working. Continue?`)) return;
+    setBusy(true); setMsg(null);
+    const done: { name: string; username: string; password: string; ok: boolean }[] = [];
+    let failed = 0;
+    for (const l of picked.values()) {
+      try { done.push({ name: l.display_name, username: l.username, password: await resetPassword(l.id), ok: true }); } catch { failed++; }
+    }
+    // A file as well as the print window, so a blocked pop-up cannot lose the new passwords.
+    if (done.length) { downloadText('logins.csv', credentialsCsv(done)); printSheet(done, ''); }
+    setMsg({ ok: !failed, text: `${done.length} login(s) ready${failed ? `, ${failed} failed` : ''}.` });
+    setBusy(false);
+  };
+
   const select = (k: string, label: string, options: [string, string][]) => (
     <select aria-label={label} className="field !w-auto !py-2" value={k === 'sort' ? f.sort : get(k)} onChange={(e) => set(k, e.target.value)}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
   );
@@ -82,7 +100,8 @@ export default function Learners() {
         {admin && select('school', 'School', [['', 'All schools'], ...(data?.schools ?? []).map((s): [string, string] => [s.id, s.name])])}
         {select('grade', 'Grade', [['', 'All grades'], ...Array.from({ length: 13 }, (_, i): [string, string] => [String(i + 1), `Grade ${i + 1}`])])}
         {select('status', 'Status', [['', 'Any status'], ['active', 'Active'], ['inactive', 'Suspended']])}
-        {select('sort', 'Sort', [['az', 'Name A–Z'], ['za', 'Name Z–A'], ['newest', 'Newest'], ['oldest', 'Oldest']])}
+        {select('gender', 'Gender', [['', 'Any gender'], ['male', 'Male'], ['female', 'Female']])}
+        {select('sort', 'Sort', [['az', 'Name A–Z'], ['za', 'Name Z–A'], ['newest', 'Newest'], ['oldest', 'Oldest'], ['grade', 'Grade'], ['school', 'School']])}
         <label className="text-xs text-mute">From <input type="date" className="field !w-auto !py-2" value={f.from} onChange={(e) => set('from', e.target.value)} /></label>
         <label className="text-xs text-mute">To <input type="date" className="field !w-auto !py-2" value={f.to} onChange={(e) => set('to', e.target.value)} /></label>
         {params.size > 0 && <button type="button" className="btn" onClick={() => setParams({}, { replace: true })}>Clear filters</button>}
@@ -91,8 +110,10 @@ export default function Learners() {
         <span role="status" className="mr-auto text-xs text-mute">{data ? `${data.total} matching · ${picked.size} selected` : 'Loading...'}</span>
         <button type="button" className="btn" disabled={busy || !data?.total} onClick={() => void exportAll()}>Export all matching</button>
         {picked.size > 0 && <button type="button" className="btn" onClick={() => downloadText('selected-learners.csv', learnersCsv([...picked.values()], names))}>Export selected</button>}
+        {picked.size > 0 && <button type="button" className="btn" disabled={busy} onClick={() => void printLogins()}>New passwords and print</button>}
         {admin && picked.size > 0 && <><button type="button" className="btn" disabled={busy} onClick={() => void setActive(true)}>Activate</button><button type="button" className="btn" disabled={busy} onClick={() => void setActive(false)}>Suspend</button></>}
       </div>
+      {f.school && picked.size > 0 && <div className="mb-2 flex flex-wrap gap-2"><AssignClass school={f.school} users={[...picked.keys()]} /></div>}
       <Status msg={msg} />
       {error && <div role="alert" className="text-[13px] text-err">{error}</div>}
       <section className="card">

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Accounts from './Accounts';
@@ -38,12 +38,16 @@ describe('Accounts (admin)', () => {
   });
   it('shows the registration form and bulk upload for learners', async () => {
     renderAt();
+    const toggle = await screen.findByRole('button', { name: /^(Add accounts|Close)$/ });
+    if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
     expect(await screen.findByRole('button', { name: 'Register learner' })).toBeInTheDocument();
     expect(screen.getByLabelText('CSV file')).toBeInTheDocument();
   });
   it('reports accounts that failed', async () => {
     h.createAccounts.mockResolvedValue([{ name: 'Amina Noor', ok: false, error: 'Choose a grade from 1 to 13' }]);
     renderAt({ role: 'tutor' });
+    const toggle = await screen.findByRole('button', { name: /^(Add accounts|Close)$/ });
+    if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
     await userEvent.type(await screen.findByLabelText('One name per line'), 'Amina Noor');
     await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
     expect(await screen.findByText('Amina Noor: Choose a grade from 1 to 13')).toBeInTheDocument();
@@ -52,6 +56,8 @@ describe('Accounts (admin)', () => {
   it('shows the service error, for example when the function is not deployed', async () => {
     h.createAccounts.mockRejectedValue(new Error('The account service did not answer. Is the function deployed?'));
     renderAt({ role: 'tutor' });
+    const toggle = await screen.findByRole('button', { name: /^(Add accounts|Close)$/ });
+    if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
     await userEvent.type(await screen.findByLabelText('One name per line'), 'Karla');
     await userEvent.click(screen.getByRole('button', { name: 'Create accounts' }));
     expect(await screen.findByText(/function deployed/)).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Reveal from '../../components/Reveal';
 import Status from '../../components/Status';
 import { useAsync } from '../../hooks/useAsync';
 import { useReload } from '../../hooks/useReload';
@@ -65,6 +66,7 @@ export default function Schools() {
     <div>
       <h1 className="m-0 text-xl font-semibold">Schools</h1>
       <p className="mb-4 mt-1 text-xs text-mute">Each school only ever sees its own learners, tutors and classes.</p>
+      <Reveal label="Add school">
       <section className="card max-w-[640px]"><h2 className="mb-3 mt-0 text-sm font-semibold">Add a school</h2>
         <div className="grid gap-2 sm:grid-cols-2">
           {field('name', 'School name')}
@@ -74,6 +76,7 @@ export default function Schools() {
         </div>
         <Status msg={msg} />
       </section>
+      </Reveal>
       {error && <div role="alert" className="text-[13px] text-err">{error}</div>}
       <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
         <input type="search" aria-label="Search schools" className="field !w-full !py-2.5 sm:!w-64" placeholder="Search name or code" value={q} onChange={(e) => set('q', e.target.value)} />
